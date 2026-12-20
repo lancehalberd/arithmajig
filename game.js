@@ -407,6 +407,9 @@ const hitRadius = () => HIT; // number bubbles use the same small hit radius as 
 // ---------- Shooting ----------
 // Start-of-level hint: glowing aim area and "drag to aim" text until the player starts aiming.
 let hintOn = false, hintA = 0, hintClock = 0;
+// Cancel tip: after holding an aim for a second, say how to cancel, until the player has cancelled once.
+let aimStart = 0, cancelLearned = false;
+try { cancelLearned = localStorage.getItem('arithmajig-cancel-tip') === '1'; } catch (e) {}
 const coarse = matchMedia('(pointer: coarse)').matches;
 let aim = -Math.PI / 2, shot = null, aiming = false, below = false, pointerType = null, clock = 0, shake = 0;
 const fx = [];
@@ -1182,6 +1185,16 @@ function drawHint() {
   ctx.restore();
 }
 
+function drawCancelTip() {
+  if (!aiming || shot || S.over || paused()) return;
+  const held = (performance.now() - aimStart) / 1000;
+  if (!below && (cancelLearned || held < 1)) return;
+  ctx.save();
+  ctx.globalAlpha = below ? 1 : Math.min(1, (held - 1) * 4);
+  text(below ? 'Let go to cancel' : 'Drag below the red line to cancel', W / 2, DANGER_Y + 30, 20, below ? '#ffb3b3' : '#fff', 'rgba(0,0,0,0.65)', 800, 5);
+  ctx.restore();
+}
+
 function drawShooter() {
   const back = recoil * 6;
   ctx.save(); ctx.translate(SHOOT_X, SHOOT_Y); ctx.rotate(aim);
@@ -1306,6 +1319,7 @@ function draw(dt) {
   ctx.setLineDash([]);
 
   drawHint();
+  drawCancelTip();
   // Nothing shows until the first mouse, touch or key input, so a touch screen never starts with a guide.
   // On touch screens the aiming guide only shows while a finger is down.
   // Below the red line the shot is cancelled, so no guide there either.
@@ -1492,6 +1506,7 @@ cv.addEventListener('pointerdown', e => {
   aimHist.length = 0;
   track(e);
   aiming = true;
+  aimStart = performance.now();
   hintOn = false; // the hint stays until the player first starts aiming
   cv.setPointerCapture(e.pointerId);
 });
@@ -1501,6 +1516,7 @@ addEventListener('pointerup', e => {
   track(e);
   if (pointerType === 'touch' && !below) steadyAim();
   if (!below) fire();
+  else if (!cancelLearned) { cancelLearned = true; try { localStorage.setItem('arithmajig-cancel-tip', '1'); } catch (err) {} }
   if (pointerType === 'touch') below = false;
 });
 addEventListener('pointercancel', () => { aiming = false; });
