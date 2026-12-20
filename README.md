@@ -20,6 +20,7 @@ npx serve .
 ## Puzzle tools
 
 - `node tools/solve-puzzles.js puzzles.js [id]` checks every puzzle's par and aiming room. Set `NOBANK=1` to forbid wall bounces.
+  - Aiming room is measured in screen pixels: how far a finger can slip sideways while releasing. The finger is taken to be halfway up the screen, on a reference phone 390 CSS px wide, in both the short and tall layouts. Every shot in a solution needs at least `MINPX` (default 18 px, about 3 mm). `MINW=<degrees>` switches back to a plain angle check.
 - `GROUP=A SHOTS=3 COUNT=10 node tools/gen-puzzles.js` generates candidate puzzles with a planted solution.
 
 Background art was generated with OpenArt.

@@ -52,7 +52,7 @@ function makeBoard() {
 function moves(rows) {
   const T = targets(rows), pops = [], setups = [];
   for (const t of T) {
-    if (t.w < 3) continue;
+    if (!S.enough(t.w, t.px)) continue;
     const [r, c] = t.cell, v = rows[r].cells[c];
     for (const [a, b] of neighbours(rows, r, c)) {
       const w = rows[a].cells[b]; if (!w || eq(w, v)) continue;
@@ -61,7 +61,7 @@ function moves(rows) {
     }
   }
   for (const t of T.place) {
-    if (t.w < 3 || !OPS.includes(PLACE)) continue;
+    if (!S.enough(t.w, t.px) || !OPS.includes(PLACE)) continue;
     const [r, c] = t.cell;
     for (const [a, b] of neighbours(rows, r, c)) {
       const w = rows[a].cells[b]; if (!w || w.d !== 1 || w.n < 1 || w.n > 9) continue;

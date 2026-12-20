@@ -1,5 +1,5 @@
 // Usage: node tools/solve-puzzles.js puzzles.js [levelId]
-// Prints the fewest shots for each level and the aiming room (degrees) of each shot. NOBANK=1 forbids wall bounces.
+// Prints the fewest shots for each level and the aiming room of each shot. MINPX (default 18) sets the room needed in screen pixels; NOBANK=1 forbids wall bounces.
 // Puzzle checker: finds the fewest shots that clear a level and the aiming room for each shot.
 const fs = require('fs');
 global.window = {};
@@ -11,7 +11,18 @@ const BW = COLS * 2 * R + R, W = BW + 2 * WALL, LEFT = WALL, RIGHT = WALL + BW, 
 const MAXROWS = 16;
 const cellY = r => TOP + R + r * ROWH;
 const DANGER_Y = cellY(MAXROWS - 1) - R;
-const MIN_WINDOW = +(process.env.MINW || 3); // degrees
+const MIN_WINDOW = +(process.env.MINW || 3); // degrees, used unless MINPX is set
+// Aiming room in screen pixels: how far a finger can slip, sideways, while releasing.
+// The finger is taken to be halfway up the screen, so it sits RADIUS = SHOOT_Y - H/2 game
+// units from the shooter, and an angle window of w radians is w * RADIUS * PX_PER_UNIT pixels
+// along that circle. PX_PER_UNIT is a reference phone 390 CSS px wide (the game is 484 units
+// wide). Both layouts are checked: short (no extra space) and tall (240 units extra).
+// Default 18 px (about 3 mm on a typical phone). Set MINW=<degrees> to use the old angle check instead.
+const MIN_PX = process.env.MINW ? null : +(process.env.MINPX || 18);
+const PX_PER_UNIT = 390 / 484;
+const LAYOUTS = [0, 240].map(extra => { const shootY = DANGER_Y + R + 70 + extra, h = shootY + 48; return { shootY, radiusPx: (shootY - h / 2) * PX_PER_UNIT }; });
+const roomPx = (wDegShort, wDegTall) => Math.min(wDegShort * LAYOUTS[0].radiusPx, wDegTall * LAYOUTS[1].radiusPx) * Math.PI / 180;
+const enough = (deg, px) => MIN_PX === null ? deg >= MIN_WINDOW : px >= MIN_PX;
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
 const F = (n, d = 1) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return { n: n / g, d: d / g }; };
 const eq = (a, b) => a.n === b.n && a.d === b.d;
@@ -96,14 +107,15 @@ function sweep(rows, shootY) {
 // NOBANK=1 leaves banked targets out (to check whether a puzzle needs a bank shot).
 
 function targets(rows) {
-  const a = sweep(rows, DANGER_Y + R + 70), b = sweep(rows, DANGER_Y + R + 70 + 240);
+  const a = sweep(rows, LAYOUTS[0].shootY), b = sweep(rows, LAYOUTS[1].shootY);
   const list = (any, direct) => {
     const out = [];
     for (const [k, w] of a[any]) {
-      const wAll = Math.min(w, b[any].get(k) || 0), wDir = Math.min(a[direct].get(k) || 0, b[direct].get(k) || 0);
-      const bank = wDir < MIN_WINDOW;
+      const aDir = a[direct].get(k) || 0, bDir = b[direct].get(k) || 0, bAll = b[any].get(k) || 0;
+      const dirDeg = Math.min(aDir, bDir), dirPx = roomPx(aDir, bDir);
+      const bank = !enough(dirDeg, dirPx);
       if (process.env.NOBANK && bank) continue;
-      out.push({ cell: k.split(',').map(Number), w: bank ? wAll : wDir, bank });
+      out.push({ cell: k.split(',').map(Number), w: bank ? Math.min(w, bAll) : dirDeg, px: bank ? roomPx(w, bAll) : dirPx, bank });
     }
     return out;
   };
@@ -149,11 +161,11 @@ function solve(lv, maxShots) {
       if (sn) [n[i], n[i + 1]] = [n[i + 1], n[i]];
       const ts = T(rows);
       for (const t of o[i] === PLACE ? ts.place : ts) {
-        if (t.w < MIN_WINDOW) continue;
+        if (!enough(t.w, t.px)) continue;
         const nr = shoot(rows, t.cell, o[i], n[i]);
         const v = rows[t.cell[0]].cells[t.cell[1]];
         const what = o[i] === PLACE ? `new ${n[i]}` : `${fmt(v)}${o[i]}${n[i]}`;
-        if (dfs(nr, i + 1, o, n, path.concat([`${so ? 'swapOp ' : ''}${sn ? 'swapNum ' : ''}${what}@${t.cell} (${t.w.toFixed(1)}°${t.bank ? ' bank' : ''})`]), limit)) return true;
+        if (dfs(nr, i + 1, o, n, path.concat([`${so ? 'swapOp ' : ''}${sn ? 'swapNum ' : ''}${what}@${t.cell} (${t.w.toFixed(1)}° ${t.px.toFixed(0)}px${t.bank ? ' bank' : ''})`]), limit)) return true;
       }
     }
     return false;
@@ -162,7 +174,7 @@ function solve(lv, maxShots) {
   return null;
 }
 
-module.exports = { LEVELS, parse, targets, fmt, solve, shoot, count, group, neighbours, F, eq, apply, PLACE, keyOf };
+module.exports = { enough, LAYOUTS, LEVELS, parse, targets, fmt, solve, shoot, count, group, neighbours, F, eq, apply, PLACE, keyOf };
 if (require.main === module) for (const lv of LEVELS) {
   if (only && lv.id !== only) continue;
   const t0 = Date.now();
