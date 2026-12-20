@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arithmajig</title>
+<meta name="claude:search" content="Arithmajig is an arithmetic practice game in the style of an arcade bubble shooter. You aim and fire operation bullets like +3 or ×2 at numbered bubbles to change their values, and groups of three or more equal bubbles pop. Glossy bubbles in Montessori bead colours hang in an underwater well that fills the screen, with a title screen and an options screen for choosing operators and sound.">
+<meta name="theme-color" content="#04181a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#04181a;color:#e6f5f2;font:16px/1.4 "Baloo 2",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#stage{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:radial-gradient(ellipse at 50% 30%,#0d3b39,#04181a 70%)}
+#wrap{position:relative;container-type:size;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;cursor:crosshair;box-shadow:0 0 40px #0008}
+canvas{display:block;width:100%;height:100%}
+#gear{position:absolute;top:0;right:0;min-height:0;padding:0;border:0;border-radius:0;background:none;cursor:pointer;display:grid;place-items:center;color:#cfeee8}
+#gear[hidden]{display:none}
+#gear svg{width:58%;height:auto}
+#gear:hover{color:#fff}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2cqh;padding:6cqw;text-align:center;
+  background:rgba(4,24,26,.84);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);overflow:auto;cursor:default;font-size:clamp(14px,3.6cqw,20px)}
+.screen[hidden]{display:none}
+.logo{margin:0;font-size:15cqw;line-height:1;font-weight:800;letter-spacing:.01em;paint-order:stroke;-webkit-text-stroke:.9cqw #06201f;filter:drop-shadow(0 .8cqw 0 #0008)}
+.logo span:nth-child(1){color:#e53935}.logo span:nth-child(2){color:#3aa856}.logo span:nth-child(3){color:#f48fb1}.logo span:nth-child(4){color:#fff176}
+.logo span:nth-child(5){color:#64c8ee}.logo span:nth-child(6){color:#b39ddb}.logo span:nth-child(7){color:#f5f1e8}.logo span:nth-child(8){color:#a0673a}
+.logo span:nth-child(9){color:#3d5afe}.logo span:nth-child(10){color:#f2b200}
+.tag{margin:0;max-width:30em;color:#bfe3dd}
+.stack{display:grid;gap:1.6cqh;width:min(100%,22em)}
+button{font:inherit;font-weight:700;min-height:44px;padding:.35em 1em;border-radius:14px;border:0;background:#ff6b4a;color:#fff;cursor:pointer;font-size:1.15em}
+button.alt{background:transparent;color:#e6f5f2;box-shadow:inset 0 0 0 2px #5fd3c4}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[hidden]{display:none}
+h2{margin:0;font-size:2em;line-height:1.1}
+[hidden]{display:none!important}
+.group{width:min(100%,22em);display:grid;gap:.5em;text-align:left}
+.bds{display:grid;grid-template-columns:repeat(7,1fr);gap:.35em}
+.bd{aspect-ratio:2/3;padding:0;border-radius:.5em;background:#0b3836 center/cover;box-shadow:inset 0 0 0 2px #3d6b66;position:relative;overflow:hidden;font-size:.62em;font-weight:600;color:#fff;display:flex;align-items:flex-end;justify-content:center}
+.bd span{width:100%;padding:.2em 0;background:rgba(0,0,0,.45);line-height:1.1}
+.bd[data-bd=auto]{align-items:center;background:linear-gradient(160deg,#0f4b4c,#3a1f5c 50%,#0a2f33)}
+.bd[data-bd=auto] span{background:none;font-size:1.3em}
+.bd.locked{background:#0a2624;color:#5d807c;box-shadow:inset 0 0 0 2px #23423f;align-items:center;flex-direction:column;justify-content:center;gap:.2em;cursor:not-allowed}
+.bd.locked span{background:none}
+.bd[aria-pressed=true]{box-shadow:inset 0 0 0 3px #ff7a52,0 0 0 2px #ff7a52}
+.group h3{margin:0;font-size:.95em;font-weight:600;color:#9fc2bd}
+.ops{display:flex;gap:.5em}
+.op{flex:1;font-size:1.6em;padding:0;background:transparent;color:#9fc2bd;box-shadow:inset 0 0 0 2px #3d6b66}
+.op[aria-pressed=true]{color:#fff;box-shadow:none}
+.op[data-op="+"][aria-pressed=true]{background:#22b86a}.op[data-op="−"][aria-pressed=true]{background:#2f86ff}
+.op[data-op="×"][aria-pressed=true]{background:#ff7a2f}.op[data-op="÷"][aria-pressed=true]{background:#a352ff}.op[data-op="○"][aria-pressed=true]{background:#e5486f}
+.op svg{vertical-align:middle}
+#mute{background:#1f6f68}
+#mute[aria-pressed=false]{background:transparent;box-shadow:inset 0 0 0 2px #3d6b66;color:#9fc2bd}
+.note{font-size:.85em;color:#9fc2bd;min-height:1.2em;margin:0}
+#levels{justify-content:flex-start}
+#level-groups{display:grid;gap:1.2em;width:min(100%,24em)}
+.lgroup h3{margin:0 0 .4em;font-size:1em;text-align:left;color:#cfeee8}
+.opsline{color:#9fc2bd;font-weight:500;margin-left:.3em}
+.lgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4em}
+.lvl{display:grid;gap:.1em;place-items:center;padding:.45em 0;font-size:.85em;background:#124f4d;box-shadow:inset 0 0 0 2px #2a8c82}
+.lvl b{font-size:1.4em;line-height:1}
+.lvl svg{width:1em;height:1em}
+.lvl:disabled{background:transparent;color:#5d807c;box-shadow:inset 0 0 0 2px #23423f;cursor:not-allowed}
+.st i,.bigstars span{font-style:normal;color:#ffffff30}
+.st i.on,.bigstars span.on{color:#ffd84a}
+.st{font-size:.8em;letter-spacing:.1em}
+.bigstars{font-size:3.4em;line-height:1;letter-spacing:.08em;text-shadow:0 3px 0 #0006}
+.bigstars[hidden]{display:none}
+details{width:min(100%,22em);text-align:left;color:#cfeee8}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details ul{margin:0;padding-left:1.1em;font-size:.9em;display:grid;gap:.3em}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="wrap">
+    <canvas id="cv" aria-label="Game board"></canvas>
+    <button id="gear" aria-label="Options" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg></button>
+
+    <div id="title" class="screen">
+      <h1 class="logo" aria-label="Arithmajig"><span>A</span><span>r</span><span>i</span><span>t</span><span>h</span><span>m</span><span>a</span><span>j</span><span>i</span><span>g</span></h1>
+      <p class="tag">Change bubbles with arithmetic. Make three equal bubbles touch to pop them.</p>
+      <div class="stack">
+        <button id="continue" hidden>Continue</button>
+        <button id="play">Arcade</button>
+        <button id="to-puzzles">Puzzles</button>
+        <button id="to-options" class="alt">Options</button>
+      </div>
+    </div>
+
+    <div id="levels" class="screen" hidden>
+      <h2>Puzzles</h2>
+      <p class="tag">Clear every bubble in as few shots as you can. Finish a puzzle to unlock the next one in its group.</p>
+      <div id="level-groups"></div>
+      <div class="stack"><button id="levels-back" class="alt">Back</button></div>
+    </div>
+
+    <div id="result" class="screen" hidden>
+      <h2 id="result-title">Cleared!</h2>
+      <div id="result-stars" class="bigstars" role="img"></div>
+      <p id="result-text" class="tag"></p>
+      <div class="stack">
+        <button id="r-next">Next puzzle</button>
+        <button id="r-retry" class="alt">Retry</button>
+        <button id="r-quit" class="alt">Quit</button>
+      </div>
+    </div>
+
+    <div id="options" class="screen" hidden>
+      <h2>Options</h2>
+      <div class="group" id="ops-group">
+        <h3>Shots in play</h3>
+        <div class="ops"><button class="op" data-op="+" aria-pressed="true" aria-label="Addition">+</button><button class="op" data-op="−" aria-pressed="true" aria-label="Subtraction">−</button><button class="op" data-op="×" aria-pressed="true" aria-label="Multiplication">×</button><button class="op" data-op="÷" aria-pressed="true" aria-label="Division">÷</button><button class="op" data-op="○" aria-pressed="false" aria-label="New bubble" title="New bubble"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7.2" cy="7.6" r="3.95"/><circle cx="16.8" cy="7.6" r="3.95"/><circle cx="12" cy="15.9" r="3.95"/></svg></button></div>
+        <p id="opsnote" class="note"></p>
+      </div>
+      <div class="group" id="bd-group">
+        <h3>Arcade background</h3>
+        <div id="backdrops" class="bds"></div>
+      </div>
+      <div class="group">
+        <h3>Sound</h3>
+        <button id="mute" aria-pressed="true">Sound on</button>
+      </div>
+      <div class="stack">
+        <button id="resume">Resume</button>
+        <button id="new" class="alt">New game</button>
+        <button id="retry" class="alt" hidden>Retry puzzle</button>
+        <button id="to-levels" class="alt" hidden>Puzzle select</button>
+        <button id="to-title" class="alt">Return to title</button>
+      </div>
+      <details>
+        <summary>How to play</summary>
+        <ul>
+          <li>Drag to aim and release to fire. Drag below the red line to cancel.</li>
+          <li>A bullet changes the first bubble it hits. Three or more equal bubbles touching pop.</li>
+          <li>Pop on back-to-back shots for a combo, up to ×5 points.</li>
+          <li>Tap the next operator (left of the shooter) or next number (right) to swap it into your bullet. Q and E do the same; Space or right click swaps both.</li>
+          <li>The new bubble shot (three small circles) adds a bubble with its number where it lands. It turns on by itself if every other shot is off.</li>
+          <li>Past 40 a bubble overloads and bursts into new bubbles.</li>
+          <li>Arcade: fill the level bar to win. Don't let bubbles reach the red line.</li>
+          <li>Puzzles: clear every bubble in as few shots as you can. You can see the next 4 operators and numbers, and swap the first of each.</li>
+          <li>Colours follow the Montessori bead stair. Fractions show the numerator's colour on top and the denominator's below.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+</div>
+<script src="puzzles.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
