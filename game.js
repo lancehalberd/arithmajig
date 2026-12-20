@@ -4,7 +4,7 @@
 const CONFIG = {
   cols: 9,            // bubbles per row
   startRows: 6,       // rows filled at the start of each level
-  maxRows: 15,        // a bubble in the last row ends the game
+  maxRows: 16,        // a bubble in the last row ends the game
   startMax: 6,        // starting values are 1..startMax on level 1
   startMaxCap: 10,    // ...rising by 1 every startMaxEvery levels up to this
   startMaxEvery: 2,
@@ -215,10 +215,11 @@ function helpful() {
       for (const [x, y] of group(a, b, w)) byValue.get(k).cells.add(x + ',' + y);
     }
     for (const { w, cells } of byValue.values()) {
+      const own = group(r, c, v).length; // the whole group changes together
       for (const op of S.ops) {
         if (op === PLACE) continue;
         const k = operandFor(op, v, w);
-        if (k !== null) (cells.size + 1 >= CONFIG.matchSize ? pops : pairs).push({ op, k });
+        if (k !== null) (cells.size + own >= CONFIG.matchSize ? pops : pairs).push({ op, k });
       }
     }
     // a new bubble of the same value next to this one
@@ -431,16 +432,21 @@ function land(hit) {
     if (isPlacer(b)) {
       S.rows[r].cells[c] = { ...placeVal(b) };
       S.eq = { text: `Placed ${fmt(placeVal(b))}`, hit: true };
-    } else {
-      const before = at(r, c), after = apply(before, b.op, b.k);
-      S.rows[r].cells[c] = after;
-      S.eq = { text: `${fmtOperand(before)} ${b.op} ${b.k} = ${fmt(after)}`, hit: true };
     }
-    fx.push({ kind: 'ring', x: cellX(r, c), y: cellY(r), color: col, t: 0 });
-    burst(cellX(r, c), cellY(r), col, 8, 140);
+    // An operator changes the bubble it hits and every equal bubble touching it.
+    const changed = isPlacer(b) ? [[r, c]] : group(r, c, at(r, c));
+    if (!isPlacer(b)) {
+      const before = at(r, c), after = apply(before, b.op, b.k);
+      for (const [x, y] of changed) S.rows[x].cells[y] = { ...after };
+      S.eq = { text: `${fmtOperand(before)} ${b.op} ${b.k} = ${fmt(after)}${changed.length > 1 ? `  ·  ×${changed.length} bubbles` : ''}`, hit: true };
+    }
+    for (const [x, y] of changed) {
+      fx.push({ kind: 'ring', x: cellX(x, y), y: cellY(x), color: col, t: 0 });
+      burst(cellX(x, y), cellY(x), col, 8, 140);
+    }
     sfx('hit');
     // Overload adds random bubbles, so it is off in puzzles to keep them exact.
-    if (S.mode !== 'puzzle' && overloaded(at(r, c))) { S.eq.text += '  ·  Overload!'; explode(r, c); }
+    if (S.mode !== 'puzzle' && overloaded(at(r, c))) { S.eq.text += '  ·  Overload!'; for (const [x, y] of changed) if (at(x, y)) explode(x, y); }
     else popped = resolve(r, c);
   }
   if (!popped) S.combo = 0;
@@ -1105,7 +1111,7 @@ function draw(dt) {
   if (slide) { ctx.save(); ctx.translate(0, -slide); }
   eachBubble((r, c, v) => drawBubble(cellX(r, c), cellY(r), v));
   if (slide) ctx.restore();
-  if (target && target.cell) drawTarget(target.cell);
+  if (target && target.cell) for (const cell of group(target.cell[0], target.cell[1], at(...target.cell))) drawTarget(cell);
   if (target && target.ghost) {
     const [r, c] = target.ghost;
     drawBubble(cellX(r, c), cellY(r), placeVal(S.cur), 1, 0.35 + 0.15 * Math.sin(clock * 8));
@@ -1420,6 +1426,8 @@ function start(data) {
   if (!data || !data.rows) { try { data = JSON.parse(localStorage.getItem('arithmajig-save')); } catch (e) { data = null; } }
   if (data && data.mode === 'puzzle') data = null;
   if (!data || !data.rows) { try { data = JSON.parse(localStorage.getItem('arithmajig-save')); } catch (e) { data = null; } }
+  // games saved with a shorter well get empty rows added at the bottom
+  if (data && data.rows) while (data.rows.length < CONFIG.maxRows) data.rows.push(makeRow(!data.rows[data.rows.length - 1].shift, false));
   if (data && data.rows && data.rows.length === CONFIG.maxRows && data.level && data.stats) {
     S = data;
     if (S.combo == null) S.combo = 0;

@@ -1,3 +1,5 @@
+// Usage: node tools/solve-puzzles.js puzzles.js [levelId]
+// Prints the fewest shots for each level and the aiming room (degrees) of each shot. NOBANK=1 forbids wall bounces.
 // Puzzle checker: finds the fewest shots that clear a level and the aiming room for each shot.
 const fs = require('fs');
 global.window = {};
@@ -6,7 +8,7 @@ const LEVELS = window.PUZZLES.levels;
 const only = process.argv[3];
 const COLS = 9, R = 24, ROWH = R * Math.sqrt(3), WALL = 14, HUD = 48, HIT = 7, BR = R * 0.6;
 const BW = COLS * 2 * R + R, W = BW + 2 * WALL, LEFT = WALL, RIGHT = WALL + BW, TOP = HUD + WALL;
-const MAXROWS = 15;
+const MAXROWS = 16;
 const cellY = r => TOP + R + r * ROWH;
 const DANGER_Y = cellY(MAXROWS - 1) - R;
 const MIN_WINDOW = +(process.env.MINW || 3); // degrees
@@ -112,7 +114,9 @@ function targets(rows) {
 
 function shoot(rows, [r, c], op, k) {
   rows = clone(rows);
-  rows[r].cells[c] = op === PLACE ? F(k) : apply(rows[r].cells[c], op, k);
+  // an operator changes the hit bubble and every equal bubble touching it
+  if (op === PLACE) rows[r].cells[c] = F(k);
+  else { const v = apply(rows[r].cells[c], op, k); for (const [x, y] of group(rows, r, c)) rows[x].cells[y] = v; }
   if (r === rows.length - 1) rows.push({ shift: rows.length % 2 === 1, cells: Array(COLS).fill(null) });
   const g = group(rows, r, c);
   if (g.length >= 3) { for (const [x, y] of g) rows[x].cells[y] = null; dropFloaters(rows); }

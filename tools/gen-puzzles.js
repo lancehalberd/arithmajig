@@ -56,8 +56,8 @@ function moves(rows) {
     const [r, c] = t.cell, v = rows[r].cells[c];
     for (const [a, b] of neighbours(rows, r, c)) {
       const w = rows[a].cells[b]; if (!w || eq(w, v)) continue;
-      const size = group(rows, a, b).length;
-      for (const op of OPS) { const k = operandFor(op, v, w); if (k !== null) (size + 1 >= 3 ? pops : setups).push({ cell: t.cell, op, k, bank: t.bank }); }
+      const size = group(rows, a, b).length, own = group(rows, r, c).length; // the hit bubble's whole group changes
+      for (const op of OPS) { const k = operandFor(op, v, w); if (k !== null) (size + own >= 3 ? pops : setups).push({ cell: t.cell, op, k, bank: t.bank }); }
     }
   }
   for (const t of T.place) {
