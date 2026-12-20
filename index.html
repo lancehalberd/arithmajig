@@ -73,9 +73,10 @@ h2{margin:0;font-size:2em;line-height:1.1}
 .st{font-size:.8em;letter-spacing:.1em}
 .bigstars{font-size:3.4em;line-height:1;letter-spacing:.08em;text-shadow:0 3px 0 #0006}
 .bigstars[hidden]{display:none}
-details{width:min(100%,22em);text-align:left;color:#cfeee8}
-summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
-details ul{margin:0;padding-left:1.1em;font-size:.9em;display:grid;gap:.3em}
+#options,#backgrounds,#help{justify-content:flex-start}#options>:first-child,#backgrounds>:first-child,#help>:first-child{margin-top:auto}#options>:last-child,#backgrounds>:last-child,#help>:last-child{margin-bottom:auto}
+#help ul{width:min(100%,24em);margin:0;padding-left:1.1em;font-size:.9em;display:grid;gap:.35em;text-align:left;color:#cfeee8}
+.links{width:min(100%,22em)}.links button{flex:1;font-size:1em;padding:.35em .4em}
+#backgrounds .bds{width:min(100%,24em);grid-template-columns:repeat(4,1fr)}#backgrounds .bd{font-size:.8em}#backgrounds .note{max-width:24em}
 </style>
 </head>
 <body>
@@ -122,14 +123,11 @@ details ul{margin:0;padding-left:1.1em;font-size:.9em;display:grid;gap:.3em}
         <h3>Numbers</h3>
         <div class="ops nums"><button class="op num" data-num="neg" aria-pressed="false" title="Negative numbers from level 3">−3 Negatives</button><button class="op num" data-num="frac" aria-pressed="false" title="Fractions from level 5">½ Fractions</button></div>
       </div>
-      <div class="group" id="bd-group">
-        <h3>Arcade background</h3>
-        <div id="backdrops" class="bds"></div>
-      </div>
       <div class="group">
         <div class="line"><h3 title="Aiming help: line, target highlight, value preview">Assist</h3><div class="seg" id="assist" role="group" aria-label="Aiming assistance"><button data-assist="0" title="No aiming guide">None</button><button data-assist="1" title="Aiming line only">Low</button><button data-assist="2" title="Line and target highlight">Med</button><button data-assist="3" title="Line, highlight and new values">High</button></div></div>
         <div class="line"><h3>Sound</h3><button id="mute" aria-pressed="true">Sound on</button></div>
       </div>
+      <div class="ops links"><button id="to-bg" class="alt">Background</button><button id="to-help" class="alt">How to play</button></div>
       <div class="stack">
         <button id="resume">Resume</button>
         <button id="new" class="alt">New game</button>
@@ -137,22 +135,31 @@ details ul{margin:0;padding-left:1.1em;font-size:.9em;display:grid;gap:.3em}
         <button id="to-levels" class="alt" hidden>Puzzle select</button>
         <button id="to-title" class="alt">Return to title</button>
       </div>
-      <details>
-        <summary>How to play</summary>
-        <ul>
-          <li>Drag to aim and release to fire. Drag below the red line to cancel.</li>
-          <li>Assist sets the aiming help: Low shows the aiming line, Med also rings the bubbles you'll hit, High also shows their new values.</li>
-          <li>A bullet changes the first bubble it hits. Three or more equal bubbles touching pop.</li>
-          <li>Pop on back-to-back shots for a combo, up to ×5 points.</li>
-          <li>Tap the next operator (left of the shooter) or next number (right) to swap it into your bullet. Q and E do the same; Space or right click swaps both.</li>
-          <li>The new bubble shot (three small circles) adds a bubble with its number where it lands. It turns on by itself if every other shot is off.</li>
-          <li>With Negatives on, zeros appear from level 3, then negatives one step lower each level down to −9, in bubbles and shot numbers. With Fractions on, halves appear from level 5, then thirds and quarters. They follow − and ÷ unless you set them yourself.</li>
-          <li>Past 40 a bubble overloads and bursts into new bubbles.</li>
-          <li>Arcade: fill the level bar to win. Don't let bubbles reach the red line.</li>
-          <li>Puzzles: clear every bubble in as few shots as you can. You can see the next 4 operators and numbers, and swap the first of each.</li>
-          <li>Colours follow the Montessori bead stair. Fractions show the numerator's colour on top and the denominator's below.</li>
-        </ul>
-      </details>
+    </div>
+
+    <div id="backgrounds" class="screen" hidden>
+      <h2>Background</h2>
+      <p class="note">Beat arcade levels to unlock more. Auto changes the scene each level.</p>
+      <div id="backdrops" class="bds"></div>
+      <div class="stack"><button class="back">Back</button></div>
+    </div>
+
+    <div id="help" class="screen" hidden>
+      <h2>How to play</h2>
+      <ul>
+        <li>Drag to aim and release to fire. Drag below the red line to cancel.</li>
+        <li>Assist sets the aiming help: Low shows the aiming line, Med also rings the bubbles you'll hit, High also shows their new values.</li>
+        <li>A bullet changes the first bubble it hits. Three or more equal bubbles touching pop.</li>
+        <li>Pop on back-to-back shots for a combo, up to ×5 points.</li>
+        <li>Tap the next operator (left of the shooter) or next number (right) to swap it into your bullet. Q and E do the same; Space or right click swaps both.</li>
+        <li>The new bubble shot (three small circles) adds a bubble with its number where it lands. It turns on by itself if every other shot is off.</li>
+        <li>With Negatives on, zeros appear from level 3, then negatives one step lower each level down to −9, in bubbles and shot numbers. With Fractions on, halves appear from level 5, then thirds and quarters. They follow − and ÷ unless you set them yourself.</li>
+        <li>Past 40 a bubble overloads and bursts into new bubbles.</li>
+        <li>Arcade: fill the level bar to win. Don't let bubbles reach the red line.</li>
+        <li>Puzzles: clear every bubble in as few shots as you can. You can see the next 4 operators and numbers, and swap the first of each.</li>
+        <li>Colours follow the Montessori bead stair. Fractions show the numerator's colour on top and the denominator's below.</li>
+      </ul>
+      <div class="stack"><button class="back">Back</button></div>
     </div>
   </div>
 </div>

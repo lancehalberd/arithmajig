@@ -1480,7 +1480,7 @@ addEventListener('pointercancel', () => { aiming = false; });
 wrap.addEventListener('contextmenu', e => { e.preventDefault(); if (pointerType === 'mouse' && !paused()) swap(); });
 addEventListener('keydown', e => {
   sfx('init');
-  if (e.code === 'Escape') { if (screen === 'game') show('options'); else if (screen === 'options') closeOptions(); else if (screen === 'levels') show('title'); return; }
+  if (e.code === 'Escape') { if (screen === 'game') show('options'); else if (screen === 'options') closeOptions(); else if (SUBS.includes(screen)) show('options'); else if (screen === 'levels') show('title'); return; }
   if (paused() || (e.target.closest && e.target.closest('button'))) return;
   if (e.code === 'Space') { e.preventDefault(); swap(); }
   if (e.code === 'KeyQ') swapPart('op');
@@ -1495,18 +1495,21 @@ addEventListener('keydown', e => {
 // ---------- Screens: title, game, options ----------
 let screen = 'title', optionsFrom = 'game';
 function paused() { return screen !== 'game'; }
+// Background picker and instructions open from Options and return there.
+const SUBS = ['backgrounds', 'help'];
 function show(name) {
-  if (name === 'options') optionsFrom = screen;
+  if (name === 'options' && !SUBS.includes(screen)) optionsFrom = screen;
   screen = name;
-  for (const id of ['title', 'options', 'levels', 'result']) $(id).hidden = name !== id;
+  for (const id of ['title', 'options', 'levels', 'result', ...SUBS]) $(id).hidden = name !== id;
   $('gear').hidden = name !== 'game';
   aiming = false;
   if (name === 'title') renderTitle();
   if (name === 'levels') renderLevels();
+  if (name === 'backgrounds') renderBackdrops();
   if (name === 'options') {
     const puzzle = S && S.mode === 'puzzle' && optionsFrom !== 'title' && optionsFrom !== 'levels';
-    renderOps(); renderBackdrops();
-    $('bd-group').hidden = puzzle;
+    renderOps();
+    $('to-bg').hidden = puzzle;
     $('resume').textContent = optionsFrom === 'game' ? 'Resume' : 'Back';
     $('ops-group').hidden = puzzle;
     $('new').hidden = puzzle || optionsFrom !== 'game';
@@ -1577,6 +1580,9 @@ $('play').addEventListener('click', () => { sfx('init'); newGame(); show('game')
 $('to-puzzles').addEventListener('click', () => { sfx('init'); show('levels'); });
 $('to-options').addEventListener('click', () => show('options'));
 $('resume').addEventListener('click', closeOptions);
+$('to-bg').addEventListener('click', () => { sfx('toggle'); show('backgrounds'); });
+$('to-help').addEventListener('click', () => { sfx('toggle'); show('help'); });
+document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => show('options')));
 $('new').addEventListener('click', () => { newGame(); show('game'); });
 $('retry').addEventListener('click', () => startPuzzle(S.id));
 $('to-levels').addEventListener('click', () => { leavePuzzle(); show('levels'); });
