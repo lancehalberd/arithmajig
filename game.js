@@ -1142,7 +1142,9 @@ function drawTarget([r, c]) {
 function drawPreview([r, c]) {
   const x = cellX(r, c), y = cellY(r), v = at(r, c), b = S.cur;
   if (!v || !b || isPlacer(b)) return;
-  if (b.op === '÷' && K(b.k).n === 0) {
+  const after = b.op === '÷' && K(b.k).n === 0 ? null : apply(v, b.op, b.k);
+  // ÷0 always blows up; an overload does too, but only in arcade
+  if (!after || (S.mode !== 'puzzle' && overloaded(after))) {
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(x, y, R * 0.92, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffd166'; ctx.font = `800 ${Math.round(R * 0.6)}px ${FONT}`;
@@ -1150,7 +1152,7 @@ function drawPreview([r, c]) {
     ctx.restore();
     return;
   }
-  drawBubble(x, y, apply(v, b.op, b.k), 1, 0.8 + 0.12 * Math.sin(clock * 8));
+  drawBubble(x, y, after, 1, 0.8 + 0.12 * Math.sin(clock * 8));
 }
 
 function drawShooter() {
