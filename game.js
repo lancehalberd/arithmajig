@@ -278,7 +278,7 @@ function buildOperands(op, level, neg, dens) {
   const base = [], extra = [];
   if (op === PLACE) {
     for (let k = 1; k <= startMaxFor(level); k++) base.push(k);
-    for (let k = 0; k <= neg; k++) extra.push(-k || 0); // 0, −1, −2, ...
+    for (let k = 1; k <= neg; k++) extra.push(-k); // never 0: no shot carries a zero
     for (const d of dens) for (let n = 1; n < 2 * d; n++) if (n % d) extra.push({ n, d });
   } else if (op === '+' || op === '−') {
     for (let k = 1; k <= CONFIG.maxAdd; k++) base.push(k);
