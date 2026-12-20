@@ -8,6 +8,18 @@ const CONFIG = {
   startMax: 6,        // starting values are 1..startMax on level 1
   startMaxCap: 10,    // ...rising by 1 every startMaxEvery levels up to this
   startMaxEvery: 2,
+  // With ÷ in play, some new bubbles are fractions: halves from the level where 8s first
+  // appear, then thirds and quarters every fractionEvery levels after that.
+  fractionChance: 0.2,
+  // With negatives on, some new bubbles are negative from level negativeFrom, down to
+  // −(level) and at most −negativeMax.
+  negativeFrom: 3,
+  negativeChance: 0.15,
+  negativeMax: 9,
+  altOperandChance: 0.25, // share of shots carrying a negative or fractional number once those are in play
+  fractionStartValue: 8,
+  fractionEvery: 2,
+  fractionDens: [2, 3, 4], // capped at 4: ×/÷ only go up to 4, so a fifth could never become whole
   overload: 40,       // a numerator or denominator past this makes the bubble explode
   ops: ['+', '−', '×', '÷', '○'], // all shots; the toggles choose which are in play (○ = new bubble)
   defaultOps: ['+', '−', '×', '÷'], // on for a fresh game; ○ turns on by itself when the rest are off
@@ -27,19 +39,26 @@ const CONFIG = {
 const OP_COLOR = { '+': '#22b86a', '−': '#2f86ff', '×': '#ff7a2f', '÷': '#a352ff', '○': '#e5486f' };
 const PLACE = '○'; // the "new bubble" shot: places a bubble worth k where it lands
 const isPlacer = b => !!b && (!!b.num || b.op === PLACE);
-const placeVal = b => b.num ? b.num : F(b.k);
+const placeVal = b => b.num ? b.num : K(b.k);
 
 // ---------- Exact fractions ----------
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
 const F = (n, d = 1) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return { n: n / g, d: d / g }; };
 const eq = (a, b) => a.n === b.n && a.d === b.d;
 const key = f => f.n + '/' + f.d;
+// Shot numbers (k) are plain integers, or {n, d} fractions for negative and fractional
+// operands. K() turns either into a fraction.
+const K = k => typeof k === 'number' ? F(k) : F(k.n, k.d);
+const kNorm = f => f.d === 1 ? f.n : { n: f.n, d: f.d }; // store whole numbers as plain integers
+const kEq = (a, b) => eq(K(a), K(b));
+const kKey = k => key(K(k));
 const apply = (v, op, k) => {
+  const q = K(k);
   switch (op) {
-    case '+': return F(v.n + k * v.d, v.d);
-    case '−': return F(v.n - k * v.d, v.d);
-    case '×': return F(v.n * k, v.d);
-    case '÷': return F(v.n, v.d * k);
+    case '+': return F(v.n * q.d + q.n * v.d, v.d * q.d);
+    case '−': return F(v.n * q.d - q.n * v.d, v.d * q.d);
+    case '×': return F(v.n * q.n, v.d * q.d);
+    case '÷': return F(v.n * q.d, v.d * q.n);
   }
 };
 const fmt = f => (f.n < 0 ? '−' : '') + Math.abs(f.n) + (f.d === 1 ? '' : '/' + f.d);
@@ -113,7 +132,30 @@ function group(r, c, v) {
 }
 
 const startMaxFor = level => Math.min(CONFIG.startMaxCap, CONFIG.startMax + Math.floor((level - 1) / CONFIG.startMaxEvery));
-function randomValue() { return F(rnd(1, startMaxFor(S.level || 1))); }
+// Negatives and fractions have their own toggles in Options. They follow − and ÷ unless
+// the player changes them.
+const numsOn = kind => !!(S && S.mode !== 'puzzle' && (S[kind] ?? (S.ops || []).includes(kind === 'neg' ? '−' : '÷')));
+function negMaxFor(level) {
+  return numsOn('neg') && level >= CONFIG.negativeFrom ? Math.min(CONFIG.negativeMax, level) : 0;
+}
+function fractionDensFor(level) {
+  if (!numsOn('frac')) return [];
+  let first = 1;
+  while (startMaxFor(first) < CONFIG.fractionStartValue && first < 99) first++;
+  if (level < first) return [];
+  return CONFIG.fractionDens.slice(0, 1 + Math.floor((level - first) / CONFIG.fractionEvery));
+}
+function randomValue() {
+  const level = S.level || 1, dens = fractionDensFor(level), neg = negMaxFor(level);
+  if (neg && Math.random() < CONFIG.negativeChance) return F(-rnd(1, neg));
+  if (dens.length && Math.random() < CONFIG.fractionChance) {
+    // a real fraction below 2, e.g. 1/2, 3/2, 2/3, 5/4
+    const d = pick(dens);
+    let n; do n = rnd(1, 2 * d - 1); while (n % d === 0);
+    return F(n, d);
+  }
+  return F(rnd(1, startMaxFor(level)));
+}
 const overloaded = v => Math.abs(v.n) > CONFIG.overload || v.d > CONFIG.overload;
 
 function makeRow(shift, filled) {
@@ -164,8 +206,10 @@ function startLevel(level) {
 }
 
 function newGame() {
-  const ops = S && S.mode !== 'puzzle' && S.ops ? S.ops : arcadeS && arcadeS.ops ? arcadeS.ops : [...CONFIG.defaultOps];
+  const from = S && S.mode !== 'puzzle' && S.ops ? S : arcadeS && arcadeS.ops ? arcadeS : null;
+  const ops = from ? from.ops : [...CONFIG.defaultOps];
   S = { rows: [], score: 0, ops };
+  if (from) { if (from.neg != null) S.neg = from.neg; if (from.frac != null) S.frac = from.frac; }
   fx.length = 0;
   startLevel(1);
 }
@@ -173,28 +217,51 @@ function newGame() {
 // ---------- Bullets ----------
 function operandFor(op, from, to) {
   // Operand that turns `from` into `to` with `op`, or null if it isn't an allowed bullet.
-  let k;
-  if (op === '+' || op === '−') {
-    const d = op === '+' ? F(to.n * from.d - from.n * to.d, to.d * from.d) : F(from.n * to.d - to.n * from.d, to.d * from.d);
-    if (d.d !== 1) return null;
-    k = d.n;
-    return k >= 1 && k <= CONFIG.maxAdd ? k : null;
+  let q;
+  if (op === '+') q = F(to.n * from.d - from.n * to.d, to.d * from.d);
+  else if (op === '−') q = F(from.n * to.d - to.n * from.d, to.d * from.d);
+  else {
+    if (from.n === 0 || to.n === 0) return null;
+    q = op === '×' ? F(to.n * from.d, to.d * from.n) : F(from.n * to.d, from.d * to.n);
   }
-  if (from.n === 0 || to.n === 0) return null;
-  const ratio = op === '×' ? F(to.n * from.d, to.d * from.n) : F(from.n * to.d, from.d * to.n);
-  if (ratio.d !== 1) return null;
-  k = ratio.n;
-  return k >= 2 && k <= CONFIG.maxMul ? k : null;
+  return inRange(op, q) ? kNorm(q) : null;
+}
+
+// Every number a shot with this operator may carry at the current level.
+// Whole numbers always; negatives and unit fractions (1/2, 1/3, 1/4) once they are in play.
+const operandCache = new Map();
+function operands(op) {
+  const level = S.level || 1, neg = negMaxFor(level), dens = fractionDensFor(level);
+  const ck = op + level + ':' + neg + ':' + dens.join();
+  if (!operandCache.has(ck)) operandCache.set(ck, buildOperands(op, level, neg, dens));
+  return operandCache.get(ck);
+}
+function buildOperands(op, level, neg, dens) {
+  const base = [], extra = [];
+  if (op === PLACE) {
+    for (let k = 1; k <= startMaxFor(level); k++) base.push(k);
+    for (let k = 1; k <= neg; k++) extra.push(-k);
+    for (const d of dens) for (let n = 1; n < 2 * d; n++) if (n % d) extra.push({ n, d });
+  } else if (op === '+' || op === '−') {
+    for (let k = 1; k <= CONFIG.maxAdd; k++) base.push(k);
+    for (let k = 1; k <= Math.min(neg, CONFIG.maxAdd); k++) extra.push(-k);
+    for (const d of dens) extra.push({ n: 1, d });
+  } else {
+    for (let k = 2; k <= CONFIG.maxMul; k++) base.push(k);
+    if (neg) for (let k = 1; k <= CONFIG.maxMul; k++) extra.push(-k); // ×−1 flips a sign
+    for (const d of dens) extra.push({ n: 1, d });
+  }
+  const all = [...base, ...extra];
+  return { base, extra, all, keys: new Set(all.map(kKey)) };
 }
 
 function randomBullet() {
   if (!S.ops.length) return { num: randomValue() };
-  const op = pick(S.ops), [lo, hi] = opRange(op);
-  const k = rnd(lo, hi);
-  return { op, k };
+  const op = pick(S.ops), { base, extra } = operands(op);
+  return { op, k: extra.length && Math.random() < CONFIG.altOperandChance ? pick(extra) : pick(base) };
 }
 
-const same = (a, b) => !!(a && b) && (a.num || b.num ? !!(a.num && b.num) && eq(a.num, b.num) : a.op === b.op && a.k === b.k);
+const same = (a, b) => !!(a && b) && (a.num || b.num ? !!(a.num && b.num) && eq(a.num, b.num) : a.op === b.op && kEq(a.k, b.k));
 
 // A helpful bullet turns an exposed bubble into the value of a neighbouring group.
 // Bullets that would complete a pop are preferred over ones that only make a pair.
@@ -223,8 +290,8 @@ function helpful() {
       }
     }
     // a new bubble of the same value next to this one
-    if (S.ops.includes(PLACE) && v.d === 1 && inRange(PLACE, v.n)) {
-      (group(r, c, v).length + 1 >= CONFIG.matchSize ? pops : pairs).push({ op: PLACE, k: v.n });
+    if (S.ops.includes(PLACE) && inRange(PLACE, v)) {
+      (group(r, c, v).length + 1 >= CONFIG.matchSize ? pops : pairs).push({ op: PLACE, k: kNorm(v) });
     }
   });
   return { pops, pairs };
@@ -246,8 +313,7 @@ function makeBullet(avoid) {
 // The next operator and next number are separate and each can be swapped into the
 // current bullet on its own, giving four combinations. Both differ from the current
 // ones where possible, and every combination stays within its operator's range.
-const opRange = op => op === PLACE ? [1, startMaxFor(S.level || 1)] : op === '+' || op === '−' ? [1, CONFIG.maxAdd] : [2, CONFIG.maxMul];
-const inRange = (op, k) => { const [a, b] = opRange(op); return k >= a && k <= b; };
+const inRange = (op, k) => operands(op).keys.has(kKey(k));
 const hasDistinctOp = cur => S.ops.some(o => o !== cur.op && inRange(o, cur.k));
 
 function makeNext(cur) {
@@ -256,21 +322,25 @@ function makeNext(cur) {
   const opChoices = others.length ? others : [cur.op];
   const { pops, pairs } = helpful();
   const ids = new Map();
-  pairs.forEach(b => ids.set(b.op + b.k, 1));
-  pops.forEach(b => ids.set(b.op + b.k, 3));
+  pairs.forEach(b => ids.set(b.op + kKey(b.k), 1));
+  pops.forEach(b => ids.set(b.op + kKey(b.k), 3));
   const opts = [];
   for (const op of opChoices) {
-    for (let k = 1; k <= Math.max(CONFIG.maxAdd, CONFIG.maxMul, CONFIG.startMaxCap); k++) {
-      if (k === cur.k || !inRange(op, k) || !inRange(cur.op, k)) continue;
+    const { base, all } = operands(op);
+    for (const k of all) {
+      if (kEq(k, cur.k) || !inRange(cur.op, k)) continue;
       let score = 0;
-      for (const o of [cur.op, op]) for (const kk of [cur.k, k]) score += ids.get(o + kk) || 0;
-      opts.push({ op, k, score });
+      for (const o of [cur.op, op]) for (const kk of [cur.k, k]) score += ids.get(o + kKey(kk)) || 0;
+      opts.push({ op, k, score, alt: !base.includes(k) });
     }
   }
   if (!opts.length) return { op: opChoices[0], k: cur.k };
   const best = Math.max(...opts.map(o => o.score));
   const top = opts.filter(o => o.score > 0 && o.score >= best - 1);
-  const p = top.length && Math.random() < CONFIG.helpfulChance ? pick(top) : pick(opts);
+  // otherwise random, with negative and fractional numbers only some of the time
+  const alts = opts.filter(o => o.alt), plain = opts.filter(o => !o.alt);
+  const p = top.length && Math.random() < CONFIG.helpfulChance ? pick(top)
+    : alts.length && (!plain.length || Math.random() < CONFIG.altOperandChance) ? pick(alts) : pick(plain);
   return { op: p.op, k: p.k };
 }
 
@@ -290,7 +360,7 @@ function numberBullet(ok, fallback) {
   return vals.length ? { num: { ...pick(vals) } } : fallback();
 }
 
-const bulletLabel = b => b.num ? fmt(b.num) : b.op === PLACE ? 'new ' + b.k : b.op + b.k;
+const bulletLabel = b => b.num ? fmt(b.num) : b.op === PLACE ? 'new ' + fmt(K(b.k)) : b.op + fmtOperand(K(b.k));
 const hitRadius = () => HIT; // number bubbles use the same small hit radius as operator bullets
 
 // ---------- Shooting ----------
@@ -438,7 +508,7 @@ function land(hit) {
     if (!isPlacer(b)) {
       const before = at(r, c), after = apply(before, b.op, b.k);
       for (const [x, y] of changed) S.rows[x].cells[y] = { ...after };
-      S.eq = { text: `${fmtOperand(before)} ${b.op} ${b.k} = ${fmt(after)}${changed.length > 1 ? `  ·  ×${changed.length} bubbles` : ''}`, hit: true };
+      S.eq = { text: `${fmtOperand(before)} ${b.op} ${fmtOperand(K(b.k))} = ${fmt(after)}${changed.length > 1 ? `  ·  ×${changed.length} bubbles` : ''}`, hit: true };
     }
     for (const [x, y] of changed) {
       fx.push({ kind: 'ring', x: cellX(x, y), y: cellY(x), color: col, t: 0 });
@@ -853,6 +923,33 @@ function text(t, x, y, size, fill, stroke, weight = 800, width = 3) {
   ctx.fillStyle = fill; ctx.fillText(t, x, y);
 }
 
+// A shot number: whole numbers as text; fractions stacked (numerator over denominator),
+// with a minus sign in front when negative. measure returns the width without drawing.
+function operandWidth(k, size) {
+  const q = K(k);
+  ctx.font = `800 ${size}px ${FONT}`;
+  if (q.d === 1) return ctx.measureText(fmt(q)).width;
+  const fs = size * 0.62;
+  ctx.font = `800 ${fs}px ${FONT}`;
+  const w = Math.max(ctx.measureText(String(Math.abs(q.n))).width, ctx.measureText(String(q.d)).width);
+  return w + (q.n < 0 ? ctx.measureText('−').width : 0);
+}
+function drawOperand(k, x, y, size) {
+  const q = K(k);
+  if (q.d === 1) { text(fmt(q), x, y, size, '#fff', 'rgba(0,0,0,0.45)', 800, 3); return; }
+  const fs = size * 0.62, w = operandWidth(k, size);
+  ctx.font = `800 ${fs}px ${FONT}`;
+  const sign = q.n < 0 ? ctx.measureText('−').width : 0, cx = x - w / 2 + sign + (w - sign) / 2;
+  if (sign) text('−', x - w / 2 + sign / 2, y, fs, '#fff', 'rgba(0,0,0,0.45)', 800, 3);
+  text(String(Math.abs(q.n)), cx, y - fs * 0.5, fs, '#fff', 'rgba(0,0,0,0.45)', 800, 3);
+  text(String(q.d), cx, y + fs * 0.62, fs, '#fff', 'rgba(0,0,0,0.45)', 800, 3);
+  const bw = (w - sign) * 0.6 + 2;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(cx - bw, y + fs * 0.06); ctx.lineTo(cx + bw, y + fs * 0.06); ctx.stroke();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(cx - bw, y + fs * 0.06); ctx.lineTo(cx + bw, y + fs * 0.06); ctx.stroke();
+  ctx.lineCap = 'butt';
+}
+
 const inkFor = bead => darkBeadId(bead) ? ['#ffffff', 'rgba(0,0,0,0.55)'] : ['#0d1f1e', 'rgba(255,255,255,0.75)'];
 
 function drawValue(v, x, y, size) {
@@ -890,11 +987,13 @@ function drawBullet(b, x, y, scale = 1) {
   ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = col; ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   ctx.strokeStyle = '#ffffffdd'; ctx.lineWidth = 2; ctx.stroke();
-  const fs = r * 1.08, num = String(b.k);
-  ctx.font = `800 ${fs}px ${FONT}`;
-  const tw = ctx.measureText(num).width, sw = fs * (b.op === PLACE ? 0.74 : 0.5), gap = fs * 0.08, x0 = x - (sw + gap + tw) / 2;
+  // shrink the number to fit, e.g. −4 or a stacked fraction
+  let fs = r * 1.08;
+  const symW = () => fs * (b.op === PLACE ? 0.74 : 0.5);
+  while (fs > r * 0.6 && symW() + fs * 0.08 + operandWidth(b.k, fs) > r * 1.75) fs *= 0.92;
+  const tw = operandWidth(b.k, fs), sw = symW(), gap = fs * 0.08, x0 = x - (sw + gap + tw) / 2;
   drawOp(b.op, x0 + sw / 2, y, sw);
-  text(num, x0 + sw + gap + tw / 2, y + r * 0.08, fs, '#fff', 'rgba(0,0,0,0.45)', 800, 3);
+  drawOperand(b.k, x0 + sw + gap + tw / 2, y + r * 0.08, fs);
 }
 
 // Next-operator and next-number previews beside the shooter.
@@ -912,7 +1011,9 @@ function drawNumChip(k, x, y, r = 17) {
   gr.addColorStop(0, '#9ff5e6'); gr.addColorStop(0.4, '#2a8c82'); gr.addColorStop(1, '#0b3836');
   ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#ffffffdd'; ctx.lineWidth = 2; ctx.stroke();
-  text(String(k), x, y + r * 0.09, r * 1.18, '#fff', 'rgba(0,0,0,0.45)', 800, 3);
+  let fs = r * 1.18;
+  while (fs > r * 0.6 && operandWidth(k, fs) > r * 1.6) fs *= 0.92;
+  drawOperand(k, x, y + r * 0.09, fs);
 }
 
 // Operator symbols drawn as shapes rather than font glyphs, so ÷ (bar with two
@@ -1365,12 +1466,16 @@ function renderBackdrops() {
 }
 function renderOps() {
   document.querySelectorAll('[data-op]').forEach(el => el.setAttribute('aria-pressed', S.ops.includes(el.dataset.op)));
+  document.querySelectorAll('[data-num]').forEach(el => el.setAttribute('aria-pressed', numsOn(el.dataset.num)));
   $('opsnote').textContent = S.ops.length === 1 && S.ops[0] === PLACE ? 'Only new bubbles: shoot numbered bubbles and match them.' : '';
 }
 document.querySelectorAll('[data-op]').forEach(el => el.addEventListener('click', () => {
   const op = el.dataset.op;
   S.ops = S.ops.includes(op) ? S.ops.filter(o => o !== op) : CONFIG.ops.filter(o => o === op || S.ops.includes(o));
   if (!S.ops.length) S.ops = [PLACE]; // something always has to be shootable
+  // negatives follow −, fractions follow ÷, until changed with their own toggles
+  if (op === '−') S.neg = S.ops.includes('−');
+  if (op === '÷') S.frac = S.ops.includes('÷');
   if (!S.over && !shot) { S.cur = firstBullet(); S.next = makeNext(S.cur); }
   renderOps(); ui();
 }));
@@ -1380,6 +1485,12 @@ $('backdrops').addEventListener('click', e => {
   try { localStorage.setItem('arithmajig-bg', backdropPick); } catch (err) {}
   sfx('toggle'); renderBackdrops();
 });
+document.querySelectorAll('[data-num]').forEach(el => el.addEventListener('click', () => {
+  const kind = el.dataset.num;
+  S[kind] = !numsOn(kind);
+  if (!S.over && !shot) { S.cur = firstBullet(); S.next = makeNext(S.cur); }
+  sfx('toggle'); renderOps(); ui();
+}));
 $('gear').addEventListener('click', () => show('options'));
 $('continue').addEventListener('click', () => { sfx('init'); show('game'); });
 $('play').addEventListener('click', () => { sfx('init'); newGame(); show('game'); });

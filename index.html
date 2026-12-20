@@ -46,6 +46,8 @@ h2{margin:0;font-size:2em;line-height:1.1}
 .group h3{margin:0;font-size:.95em;font-weight:600;color:#9fc2bd}
 .ops{display:flex;gap:.5em}
 .op{flex:1;font-size:1.6em;padding:0;background:transparent;color:#9fc2bd;box-shadow:inset 0 0 0 2px #3d6b66}
+.op.num{font-size:1em;font-weight:700;padding:.55em 0}
+.op.num[aria-pressed=true]{background:#2a8c82}
 .op[aria-pressed=true]{color:#fff;box-shadow:none}
 .op[data-op="+"][aria-pressed=true]{background:#22b86a}.op[data-op="−"][aria-pressed=true]{background:#2f86ff}
 .op[data-op="×"][aria-pressed=true]{background:#ff7a2f}.op[data-op="÷"][aria-pressed=true]{background:#a352ff}.op[data-op="○"][aria-pressed=true]{background:#e5486f}
@@ -113,6 +115,8 @@ details ul{margin:0;padding-left:1.1em;font-size:.9em;display:grid;gap:.3em}
         <h3>Shots in play</h3>
         <div class="ops"><button class="op" data-op="+" aria-pressed="true" aria-label="Addition">+</button><button class="op" data-op="−" aria-pressed="true" aria-label="Subtraction">−</button><button class="op" data-op="×" aria-pressed="true" aria-label="Multiplication">×</button><button class="op" data-op="÷" aria-pressed="true" aria-label="Division">÷</button><button class="op" data-op="○" aria-pressed="false" aria-label="New bubble" title="New bubble"><svg viewBox="0 0 24 24" width="0.95em" height="0.95em" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7.2" cy="7.6" r="3.95"/><circle cx="16.8" cy="7.6" r="3.95"/><circle cx="12" cy="15.9" r="3.95"/></svg></button></div>
         <p id="opsnote" class="note"></p>
+        <h3>Numbers</h3>
+        <div class="ops nums"><button class="op num" data-num="neg" aria-pressed="false" title="Negative numbers from level 3">−3 Negatives</button><button class="op num" data-num="frac" aria-pressed="false" title="Fractions from level 5">½ Fractions</button></div>
       </div>
       <div class="group" id="bd-group">
         <h3>Arcade background</h3>
@@ -137,6 +141,7 @@ details ul{margin:0;padding-left:1.1em;font-size:.9em;display:grid;gap:.3em}
           <li>Pop on back-to-back shots for a combo, up to ×5 points.</li>
           <li>Tap the next operator (left of the shooter) or next number (right) to swap it into your bullet. Q and E do the same; Space or right click swaps both.</li>
           <li>The new bubble shot (three small circles) adds a bubble with its number where it lands. It turns on by itself if every other shot is off.</li>
+          <li>With Negatives on, negative bubbles and shot numbers appear from level 3, down to −9. With Fractions on, halves appear from level 5, then thirds and quarters. They follow − and ÷ unless you set them yourself.</li>
           <li>Past 40 a bubble overloads and bursts into new bubbles.</li>
           <li>Arcade: fill the level bar to win. Don't let bubbles reach the red line.</li>
           <li>Puzzles: clear every bubble in as few shots as you can. You can see the next 4 operators and numbers, and swap the first of each.</li>
