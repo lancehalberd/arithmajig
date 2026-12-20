@@ -18,7 +18,7 @@ const CONFIG = {
   fractionStartChance: 0.01,
   // With negatives on, some new bubbles are negative from level negativeFrom, down to
   // −(level) and at most −negativeMax.
-  negativeFrom: 3,
+  negativeFrom: 3,        // zeros appear here; −1 the level after, and so on
   negativeChance: 0.15,
   negativeStartChance: 0.01,
   negativeMax: 9,
@@ -142,8 +142,10 @@ const startMaxFor = level => Math.min(CONFIG.startMaxCap, CONFIG.startMax + Math
 // Negatives and fractions have their own toggles in Options. They follow − and ÷ unless
 // the player changes them.
 const numsOn = kind => !!(S && S.mode !== 'puzzle' && (S[kind] ?? (S.ops || []).includes(kind === 'neg' ? '−' : '÷')));
+// How far below zero values can go: 0 (zeros only) on the first level, then one lower each
+// level down to −negativeMax. −1 when negatives are not in play.
 function negMaxFor(level) {
-  return numsOn('neg') && level >= CONFIG.negativeFrom ? Math.min(CONFIG.negativeMax, level) : 0;
+  return numsOn('neg') && level >= CONFIG.negativeFrom ? Math.min(CONFIG.negativeMax, level - CONFIG.negativeFrom) : -1;
 }
 function fractionFrom() {
   let first = 1;
@@ -156,7 +158,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const negChance = level => lerp(CONFIG.negativeStartChance, CONFIG.negativeChance, ramp(level, CONFIG.negativeFrom));
 const fracChance = level => lerp(CONFIG.fractionStartChance, CONFIG.fractionChance, ramp(level, fractionFrom()));
 function altOperandChance(level) {
-  const t = Math.max(negMaxFor(level) ? ramp(level, CONFIG.negativeFrom) : 0, fractionDensFor(level).length ? ramp(level, fractionFrom()) : 0);
+  const t = Math.max(negMaxFor(level) >= 0 ? ramp(level, CONFIG.negativeFrom) : 0, fractionDensFor(level).length ? ramp(level, fractionFrom()) : 0);
   return lerp(CONFIG.altOperandStartChance, CONFIG.altOperandChance, t);
 }
 function randomFraction(dens) {
@@ -173,7 +175,7 @@ function fractionDensFor(level) {
 }
 function randomValue() {
   const level = S.level || 1, dens = fractionDensFor(level), neg = negMaxFor(level);
-  if (neg && Math.random() < negChance(level)) return F(-rnd(1, neg));
+  if (neg >= 0 && Math.random() < negChance(level)) return F(-rnd(0, neg) || 0);
   if (dens.length && Math.random() < fracChance(level)) return randomFraction(dens);
   return F(rnd(1, startMaxFor(level)));
 }
@@ -208,7 +210,7 @@ function fillBoard() {
   }
   // one guaranteed pair of each special kind in play, so it shows up even while rare
   const level = S.level || 1, neg = negMaxFor(level), dens = fractionDensFor(level);
-  if (neg) seedPair(() => F(-rnd(1, neg)));
+  if (neg >= 0) seedPair(() => F(-rnd(0, neg) || 0));
   if (dens.length) seedPair(() => randomFraction(dens));
 }
 function seedPair(make) {
@@ -276,7 +278,7 @@ function buildOperands(op, level, neg, dens) {
   const base = [], extra = [];
   if (op === PLACE) {
     for (let k = 1; k <= startMaxFor(level); k++) base.push(k);
-    for (let k = 1; k <= neg; k++) extra.push(-k);
+    for (let k = 0; k <= neg; k++) extra.push(-k || 0); // 0, −1, −2, ...
     for (const d of dens) for (let n = 1; n < 2 * d; n++) if (n % d) extra.push({ n, d });
   } else if (op === '+' || op === '−') {
     for (let k = 1; k <= CONFIG.maxAdd; k++) base.push(k);
@@ -284,7 +286,7 @@ function buildOperands(op, level, neg, dens) {
     for (const d of dens) extra.push({ n: 1, d });
   } else {
     for (let k = 2; k <= CONFIG.maxMul; k++) base.push(k);
-    if (neg) for (let k = 1; k <= CONFIG.maxMul; k++) extra.push(-k); // ×−1 flips a sign
+    if (neg >= 1) for (let k = 1; k <= CONFIG.maxMul; k++) extra.push(-k); // ×−1 flips a sign
     for (const d of dens) extra.push({ n: 1, d });
   }
   const all = [...base, ...extra];
