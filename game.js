@@ -10,13 +10,20 @@ const CONFIG = {
   startMaxEvery: 2,
   // With ÷ in play, some new bubbles are fractions: halves from the level where 8s first
   // appear, then thirds and quarters every fractionEvery levels after that.
+  // Negatives and fractions ease in: each new board gets one pair of each kind in play, and
+  // the chance for any other new bubble (and for a shot's number) rises linearly from the
+  // *StartChance values when the kind first appears to the full values at altFullLevel.
+  altFullLevel: 30,
   fractionChance: 0.2,
+  fractionStartChance: 0.01,
   // With negatives on, some new bubbles are negative from level negativeFrom, down to
   // −(level) and at most −negativeMax.
   negativeFrom: 3,
   negativeChance: 0.15,
+  negativeStartChance: 0.01,
   negativeMax: 9,
-  altOperandChance: 0.25, // share of shots carrying a negative or fractional number once those are in play
+  altOperandChance: 0.25, // share of shots carrying a negative or fractional number by altFullLevel
+  altOperandStartChance: 0.05,
   fractionStartValue: 8,
   fractionEvery: 2,
   fractionDens: [2, 3, 4], // capped at 4: ×/÷ only go up to 4, so a fifth could never become whole
@@ -138,22 +145,36 @@ const numsOn = kind => !!(S && S.mode !== 'puzzle' && (S[kind] ?? (S.ops || []).
 function negMaxFor(level) {
   return numsOn('neg') && level >= CONFIG.negativeFrom ? Math.min(CONFIG.negativeMax, level) : 0;
 }
-function fractionDensFor(level) {
-  if (!numsOn('frac')) return [];
+function fractionFrom() {
   let first = 1;
   while (startMaxFor(first) < CONFIG.fractionStartValue && first < 99) first++;
+  return first;
+}
+// 0 on the level a kind first appears, 1 from altFullLevel on.
+const ramp = (level, from) => Math.max(0, Math.min(1, (level - from) / Math.max(1, CONFIG.altFullLevel - from)));
+const lerp = (a, b, t) => a + (b - a) * t;
+const negChance = level => lerp(CONFIG.negativeStartChance, CONFIG.negativeChance, ramp(level, CONFIG.negativeFrom));
+const fracChance = level => lerp(CONFIG.fractionStartChance, CONFIG.fractionChance, ramp(level, fractionFrom()));
+function altOperandChance(level) {
+  const t = Math.max(negMaxFor(level) ? ramp(level, CONFIG.negativeFrom) : 0, fractionDensFor(level).length ? ramp(level, fractionFrom()) : 0);
+  return lerp(CONFIG.altOperandStartChance, CONFIG.altOperandChance, t);
+}
+function randomFraction(dens) {
+  // a real fraction below 2, e.g. 1/2, 3/2, 2/3, 5/4
+  const d = pick(dens);
+  let n; do n = rnd(1, 2 * d - 1); while (n % d === 0);
+  return F(n, d);
+}
+function fractionDensFor(level) {
+  if (!numsOn('frac')) return [];
+  const first = fractionFrom();
   if (level < first) return [];
   return CONFIG.fractionDens.slice(0, 1 + Math.floor((level - first) / CONFIG.fractionEvery));
 }
 function randomValue() {
   const level = S.level || 1, dens = fractionDensFor(level), neg = negMaxFor(level);
-  if (neg && Math.random() < CONFIG.negativeChance) return F(-rnd(1, neg));
-  if (dens.length && Math.random() < CONFIG.fractionChance) {
-    // a real fraction below 2, e.g. 1/2, 3/2, 2/3, 5/4
-    const d = pick(dens);
-    let n; do n = rnd(1, 2 * d - 1); while (n % d === 0);
-    return F(n, d);
-  }
+  if (neg && Math.random() < negChance(level)) return F(-rnd(1, neg));
+  if (dens.length && Math.random() < fracChance(level)) return randomFraction(dens);
   return F(rnd(1, startMaxFor(level)));
 }
 const overloaded = v => Math.abs(v.n) > CONFIG.overload || v.d > CONFIG.overload;
@@ -184,6 +205,21 @@ function fillBoard() {
   for (let r = 0; r < CONFIG.startRows; r++) {
     S.rows[r] = makeRow(r % 2 === 1, true);
     seedClusters(r);
+  }
+  // one guaranteed pair of each special kind in play, so it shows up even while rare
+  const level = S.level || 1, neg = negMaxFor(level), dens = fractionDensFor(level);
+  if (neg) seedPair(() => F(-rnd(1, neg)));
+  if (dens.length) seedPair(() => randomFraction(dens));
+}
+function seedPair(make) {
+  for (let tries = 0; tries < 40; tries++) {
+    const r = rnd(1, CONFIG.startRows - 1), c = rnd(0, CONFIG.cols - 1);
+    const ns = neighbours(r, c).filter(([a, b]) => a < CONFIG.startRows && at(a, b));
+    if (!at(r, c) || !ns.length) continue;
+    const [a, b] = pick(ns), v = make(), old = [at(r, c), at(a, b)];
+    S.rows[r].cells[c] = { ...v }; S.rows[a].cells[b] = { ...v };
+    if (group(r, c, v).length < CONFIG.matchSize) return;
+    S.rows[r].cells[c] = old[0]; S.rows[a].cells[b] = old[1];
   }
 }
 
@@ -258,7 +294,7 @@ function buildOperands(op, level, neg, dens) {
 function randomBullet() {
   if (!S.ops.length) return { num: randomValue() };
   const op = pick(S.ops), { base, extra } = operands(op);
-  return { op, k: extra.length && Math.random() < CONFIG.altOperandChance ? pick(extra) : pick(base) };
+  return { op, k: extra.length && Math.random() < altOperandChance(S.level || 1) ? pick(extra) : pick(base) };
 }
 
 const same = (a, b) => !!(a && b) && (a.num || b.num ? !!(a.num && b.num) && eq(a.num, b.num) : a.op === b.op && kEq(a.k, b.k));
@@ -338,9 +374,11 @@ function makeNext(cur) {
   const best = Math.max(...opts.map(o => o.score));
   const top = opts.filter(o => o.score > 0 && o.score >= best - 1);
   // otherwise random, with negative and fractional numbers only some of the time
+  const altP = altOperandChance(S.level || 1), useAlt = Math.random() < altP;
   const alts = opts.filter(o => o.alt), plain = opts.filter(o => !o.alt);
-  const p = top.length && Math.random() < CONFIG.helpfulChance ? pick(top)
-    : alts.length && (!plain.length || Math.random() < CONFIG.altOperandChance) ? pick(alts) : pick(plain);
+  const topPlain = top.filter(o => !o.alt), topPick = useAlt || !topPlain.length ? top : topPlain;
+  const p = top.length && Math.random() < CONFIG.helpfulChance ? pick(topPick)
+    : alts.length && (!plain.length || useAlt) ? pick(alts) : pick(plain);
   return { op: p.op, k: p.k };
 }
 
