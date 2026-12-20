@@ -240,6 +240,7 @@ function startLevel(level) {
   S.next = makeNext(S.cur);
   shot = null;
   fx.push({ kind: 'banner', text: 'Level ' + level, t: 0 });
+  hintOn = true;
   ui();
 }
 
@@ -404,6 +405,9 @@ const bulletLabel = b => b.num ? fmt(b.num) : b.op === PLACE ? 'new ' + fmt(K(b.
 const hitRadius = () => HIT; // number bubbles use the same small hit radius as operator bullets
 
 // ---------- Shooting ----------
+// Start-of-level hint: glowing aim area and "drag to aim" text until the player starts aiming.
+let hintOn = false, hintA = 0, hintClock = 0;
+const coarse = matchMedia('(pointer: coarse)').matches;
 let aim = -Math.PI / 2, shot = null, aiming = false, below = false, pointerType = null, clock = 0, shake = 0;
 const fx = [];
 
@@ -425,6 +429,7 @@ function setAim(e) {
 
 function fire() {
   if (shot || S.over || !S.cur) return;
+  hintOn = false;
   shot = { x: SHOOT_X, y: SHOOT_Y, vx: Math.cos(aim) * SPEED, vy: Math.sin(aim) * SPEED, b: S.cur };
   S.stats.shots++;
   if (S.mode === 'puzzle') { S.q.i++; syncQueue(); }
@@ -666,6 +671,7 @@ function startPuzzle(id) {
   syncQueue();
   shot = null; fx.length = 0;
   fx.push({ kind: 'banner', text: 'Puzzle ' + levelName(lv), t: 0 });
+  hintOn = true;
   show('game');
 }
 
@@ -1155,6 +1161,27 @@ function drawPreview([r, c]) {
   drawBubble(x, y, after, 1, 0.8 + 0.12 * Math.sin(clock * 8));
 }
 
+function drawHint() {
+  const want = hintOn && !S.over && !paused() ? 1 : 0;
+  const now = performance.now() / 1000, step = Math.min(0.1, Math.max(0, now - hintClock)) * 4; hintClock = now;
+  hintA = want > hintA ? Math.min(want, hintA + step) : Math.max(want, hintA - step);
+  if (hintA < 0.01) return;
+  const pulse = 0.5 + 0.5 * Math.sin(clock * 3);
+  ctx.save();
+  ctx.globalAlpha = hintA;
+  // the area where a drag aims: the well above the red line
+  const x = LEFT + 5, y = TOP + 5, w = BW - 10, h = DANGER_Y - TOP - 10, rr = 14;
+  ctx.shadowColor = '#7ff5e4'; ctx.shadowBlur = 12 + pulse * 14;
+  ctx.strokeStyle = `rgba(127,245,228,${0.45 + pulse * 0.4})`; ctx.lineWidth = 3;
+  ctx.setLineDash([14, 10]); ctx.lineDashOffset = -clock * 18;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, rr); ctx.stroke();
+  ctx.setLineDash([]); ctx.shadowBlur = 0;
+  const ty = H * 0.55 - 78; // just above the level banner
+  text(coarse || pointerType === 'touch' ? 'Touch and drag to aim' : 'Click and drag to aim', W / 2, ty, 26, '#fff', 'rgba(0,0,0,0.6)', 800, 5);
+  text('Let go to fire', W / 2, ty + 32, 19, '#bfeee6', 'rgba(0,0,0,0.6)', 700, 4);
+  ctx.restore();
+}
+
 function drawShooter() {
   const back = recoil * 6;
   ctx.save(); ctx.translate(SHOOT_X, SHOOT_Y); ctx.rotate(aim);
@@ -1278,6 +1305,7 @@ function draw(dt) {
   ctx.beginPath(); ctx.moveTo(LEFT, DANGER_Y); ctx.lineTo(RIGHT, DANGER_Y); ctx.stroke();
   ctx.setLineDash([]);
 
+  drawHint();
   // Nothing shows until the first mouse, touch or key input, so a touch screen never starts with a guide.
   // On touch screens the aiming guide only shows while a finger is down.
   // Below the red line the shot is cancelled, so no guide there either.
@@ -1464,6 +1492,7 @@ cv.addEventListener('pointerdown', e => {
   aimHist.length = 0;
   track(e);
   aiming = true;
+  hintOn = false; // the hint stays until the player first starts aiming
   cv.setPointerCapture(e.pointerId);
 });
 addEventListener('pointerup', e => {
@@ -1486,7 +1515,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ') swapPart('op');
   if (e.code === 'KeyE') swapPart('k');
   if (e.code === 'Enter' || e.code === 'ArrowUp') fire();
-  if (/Arrow/.test(e.code)) { pointerType = 'keyboard'; below = false; }
+  if (/Arrow/.test(e.code)) { pointerType = 'keyboard'; below = false; hintOn = false; }
   if (e.code === 'ArrowLeft') aim = clampAim(aim - 0.05);
   if (e.code === 'ArrowRight') aim = clampAim(aim + 0.05);
   if (e.code === 'KeyM') toggleMute();
