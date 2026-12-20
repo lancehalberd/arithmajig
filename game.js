@@ -404,7 +404,7 @@ const bulletLabel = b => b.num ? fmt(b.num) : b.op === PLACE ? 'new ' + fmt(K(b.
 const hitRadius = () => HIT; // number bubbles use the same small hit radius as operator bullets
 
 // ---------- Shooting ----------
-let aim = -Math.PI / 2, shot = null, aiming = false, below = false, pointerType = 'mouse', clock = 0, shake = 0;
+let aim = -Math.PI / 2, shot = null, aiming = false, below = false, pointerType = null, clock = 0, shake = 0;
 const fx = [];
 
 function clampAim(a) {
@@ -1278,9 +1278,10 @@ function draw(dt) {
   ctx.beginPath(); ctx.moveTo(LEFT, DANGER_Y); ctx.lineTo(RIGHT, DANGER_Y); ctx.stroke();
   ctx.setLineDash([]);
 
+  // Nothing shows until the first mouse, touch or key input, so a touch screen never starts with a guide.
   // On touch screens the aiming guide only shows while a finger is down.
   // Below the red line the shot is cancelled, so no guide there either.
-  const showGuide = assist > 0 && !S.over && !shot && !paused() && !below && (pointerType !== 'touch' || aiming);
+  const showGuide = assist > 0 && !S.over && !shot && !paused() && !below && pointerType && (pointerType !== 'touch' || aiming);
   const target = showGuide ? drawGuide() : null;
   const highlight = target && assist >= 2;
   const slide = rowSlide * ROWH;
