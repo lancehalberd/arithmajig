@@ -865,6 +865,9 @@ const BACKDROPS = [
 ];
 const backdropImgs = new Map();
 let backdropId = null, backdropPick = 'auto', backdropsOpen = 1;
+// Aiming assistance: 0 none, 1 line, 2 line + highlight (and the new-bubble ghost), 3 also previews new values.
+let assist = 3;
+try { const a = localStorage.getItem('arithmajig-assist'); if (a !== null && a >= 0 && a <= 3) assist = +a; } catch (e) {}
 try { backdropPick = localStorage.getItem('arithmajig-bg') || 'auto'; backdropsOpen = Math.max(1, +localStorage.getItem('arithmajig-bg-open') || 1); } catch (e) {}
 // The first background is open from the start; beating arcade level n opens the one for level n + 1.
 const backdropOpen = id => BACKDROPS.findIndex(b => b.id === id) < backdropsOpen;
@@ -1135,6 +1138,21 @@ function drawTarget([r, c]) {
   }
 }
 
+// High assist: show what the hit bubble will become (or that ÷0 blows it up).
+function drawPreview([r, c]) {
+  const x = cellX(r, c), y = cellY(r), v = at(r, c), b = S.cur;
+  if (!v || !b || isPlacer(b)) return;
+  if (b.op === '÷' && K(b.k).n === 0) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(x, y, R * 0.92, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd166'; ctx.font = `800 ${Math.round(R * 0.6)}px ${FONT}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('BOOM', x, y + 1);
+    ctx.restore();
+    return;
+  }
+  drawBubble(x, y, apply(v, b.op, b.k), 1, 0.8 + 0.12 * Math.sin(clock * 8));
+}
+
 function drawShooter() {
   const back = recoil * 6;
   ctx.save(); ctx.translate(SHOOT_X, SHOOT_Y); ctx.rotate(aim);
@@ -1260,14 +1278,19 @@ function draw(dt) {
 
   // On touch screens the aiming guide only shows while a finger is down.
   // Below the red line the shot is cancelled, so no guide there either.
-  const showGuide = !S.over && !shot && !paused() && !below && (pointerType !== 'touch' || aiming);
+  const showGuide = assist > 0 && !S.over && !shot && !paused() && !below && (pointerType !== 'touch' || aiming);
   const target = showGuide ? drawGuide() : null;
+  const highlight = target && assist >= 2;
   const slide = rowSlide * ROWH;
   if (slide) { ctx.save(); ctx.translate(0, -slide); }
   eachBubble((r, c, v) => drawBubble(cellX(r, c), cellY(r), v));
   if (slide) ctx.restore();
-  if (target && target.cell) for (const cell of group(target.cell[0], target.cell[1], at(...target.cell))) drawTarget(cell);
-  if (target && target.ghost) {
+  if (highlight && target.cell) {
+    const cells = group(target.cell[0], target.cell[1], at(...target.cell));
+    for (const cell of cells) drawTarget(cell);
+    if (assist >= 3) for (const cell of cells) drawPreview(cell);
+  }
+  if (highlight && target.ghost) {
     const [r, c] = target.ghost;
     drawBubble(cellX(r, c), cellY(r), placeVal(S.cur), 1, 0.35 + 0.15 * Math.sin(clock * 8));
   }
@@ -1560,6 +1583,14 @@ $('level-groups').addEventListener('click', e => { const b = e.target.closest('.
 $('r-next').addEventListener('click', e => startPuzzle(e.currentTarget.dataset.id));
 $('r-retry').addEventListener('click', () => startPuzzle(S.id));
 $('r-quit').addEventListener('click', () => { leavePuzzle(); show('levels'); });
+function renderAssist() { document.querySelectorAll('[data-assist]').forEach(el => el.setAttribute('aria-pressed', +el.dataset.assist === assist)); }
+renderAssist();
+$('assist').addEventListener('click', e => {
+  const b = e.target.closest('[data-assist]'); if (!b) return;
+  assist = +b.dataset.assist;
+  try { localStorage.setItem('arithmajig-assist', assist); } catch (err) {}
+  sfx('toggle'); renderAssist();
+});
 $('mute').addEventListener('click', () => { sfx('init'); toggleMute(); });
 
 // ---------- Fit the game to the screen ----------
