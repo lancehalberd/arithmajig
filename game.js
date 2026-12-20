@@ -278,7 +278,7 @@ function buildOperands(op, level, neg, dens) {
   const base = [], extra = [];
   if (op === PLACE) {
     for (let k = 1; k <= startMaxFor(level); k++) base.push(k);
-    for (let k = 1; k <= neg; k++) extra.push(-k); // never 0: no shot carries a zero
+    for (let k = 0; k <= neg; k++) extra.push(-k || 0); // 0, −1, −2, ... (only ○ can carry a 0)
     for (const d of dens) for (let n = 1; n < 2 * d; n++) if (n % d) extra.push({ n, d });
   } else if (op === '+' || op === '−') {
     for (let k = 1; k <= CONFIG.maxAdd; k++) base.push(k);
@@ -515,15 +515,19 @@ function resolve(r, c) {
 
 // A value that got too big bursts: it becomes a fresh random bubble
 // and new random bubbles fill the empty spaces around it.
-function explode(r, c) {
+function explodeFx(r, c, banner = 'Boom!') {
   const x = cellX(r, c), y = cellY(r), v = at(r, c);
   burst(x, y, beadCss(v), 30, 420); burst(x, y, '#ffffff', 12, 300);
   fx.push({ kind: 'ring', x, y, color: '#ff5a3a', t: 0 });
-  fx.push({ kind: 'banner', text: 'Overload!', t: 0 });
-  S.rows[r].cells[c] = randomValue();
-  for (const [a, b] of neighbours(r, c)) if (!at(a, b) && a < CONFIG.maxRows - 1) S.rows[a].cells[b] = randomValue();
+  if (!fx.some(f => f.kind === 'banner' && f.t < 0.1)) fx.push({ kind: 'banner', text: banner, t: 0 });
   shake = 10;
   sfx('explode');
+}
+// Overload (and ÷0 in arcade): the bubble bursts into new random bubbles around it.
+function explode(r, c) {
+  explodeFx(r, c, S.eq && S.eq.text.includes('÷ 0') ? 'Boom!' : 'Overload!');
+  S.rows[r].cells[c] = randomValue();
+  for (const [a, b] of neighbours(r, c)) if (!at(a, b) && a < CONFIG.maxRows - 1) S.rows[a].cells[b] = randomValue();
 }
 
 function land(hit) {
@@ -545,7 +549,10 @@ function land(hit) {
     }
     // An operator changes the bubble it hits and every equal bubble touching it.
     const changed = isPlacer(b) ? [[r, c]] : group(r, c, at(r, c));
-    if (!isPlacer(b)) {
+    // Dividing by zero has no answer: the hit group blows up instead (see below).
+    const divZero = !isPlacer(b) && b.op === '÷' && K(b.k).n === 0;
+    if (divZero) S.eq = { text: `${fmtOperand(at(r, c))} ÷ 0 has no answer  ·  Boom!`, hit: true };
+    else if (!isPlacer(b)) {
       const before = at(r, c), after = apply(before, b.op, b.k);
       for (const [x, y] of changed) S.rows[x].cells[y] = { ...after };
       S.eq = { text: `${fmtOperand(before)} ${b.op} ${fmtOperand(K(b.k))} = ${fmt(after)}${changed.length > 1 ? `  ·  ×${changed.length} bubbles` : ''}`, hit: true };
@@ -556,7 +563,14 @@ function land(hit) {
     }
     sfx('hit');
     // Overload adds random bubbles, so it is off in puzzles to keep them exact.
-    if (S.mode !== 'puzzle' && overloaded(at(r, c))) { S.eq.text += '  ·  Overload!'; for (const [x, y] of changed) if (at(x, y)) explode(x, y); }
+    if (divZero) {
+      if (S.mode === 'puzzle') {
+        // puzzles stay exact: the group just bursts, and whatever hung from it drops
+        for (const [x, y] of changed) { explodeFx(x, y); S.rows[x].cells[y] = null; }
+        const dropped = dropFloaters();
+        if (dropped) S.eq.text += `  ·  ${dropped} dropped`;
+      } else for (const [x, y] of changed) if (at(x, y)) explode(x, y);
+    } else if (S.mode !== 'puzzle' && overloaded(at(r, c))) { S.eq.text += '  ·  Overload!'; for (const [x, y] of changed) if (at(x, y)) explode(x, y); }
     else popped = resolve(r, c);
   }
   if (!popped) S.combo = 0;

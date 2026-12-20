@@ -128,6 +128,12 @@ function shoot(rows, [r, c], op, k) {
   rows = clone(rows);
   // an operator changes the hit bubble and every equal bubble touching it
   if (op === PLACE) rows[r].cells[c] = F(k);
+  else if (op === '÷' && k === 0) {
+    // dividing by zero bursts the hit group, as in the game's puzzle mode
+    for (const [x, y] of group(rows, r, c)) rows[x].cells[y] = null;
+    dropFloaters(rows);
+    return rows;
+  }
   else { const v = apply(rows[r].cells[c], op, k); for (const [x, y] of group(rows, r, c)) rows[x].cells[y] = v; }
   if (r === rows.length - 1) rows.push({ shift: rows.length % 2 === 1, cells: Array(COLS).fill(null) });
   const g = group(rows, r, c);
