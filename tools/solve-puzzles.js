@@ -1,5 +1,6 @@
 // Usage: node tools/solve-puzzles.js puzzles.js [levelId]
-// Prints the fewest shots for each level and the aiming room of each shot. MINPX (default 18) sets the room needed in screen pixels; NOBANK=1 forbids wall bounces.
+// Prints the fewest shots for each level and the aiming room of each shot. MINPX (default 18) sets the room the par solution needs in screen pixels;
+// ALTPX (default 5) is the room at which a shorter solution counts as a real shortcut (a shot that narrow is hard but players do find them). NOBANK=1 forbids wall bounces.
 // Puzzle checker: finds the fewest shots that clear a level and the aiming room for each shot.
 const fs = require('fs');
 global.window = {};
@@ -18,7 +19,10 @@ const MIN_WINDOW = +(process.env.MINW || 3); // degrees, used unless MINPX is se
 // along that circle. PX_PER_UNIT is a reference phone 390 CSS px wide (the game is 484 units
 // wide). Both layouts are checked: short (no extra space) and tall (240 units extra).
 // Default 18 px (about 3 mm on a typical phone). Set MINW=<degrees> to use the old angle check instead.
-const MIN_PX = process.env.MINW ? null : +(process.env.MINPX || 18);
+let MIN_PX = process.env.MINW ? null : +(process.env.MINPX || 18);
+const ALT_PX = +(process.env.ALTPX || 5);
+// Run fn with a different pixel threshold (used for the shortcut check).
+function withPx(px, fn) { const keep = MIN_PX; MIN_PX = px; try { return fn(); } finally { MIN_PX = keep; } }
 const PX_PER_UNIT = 390 / 484;
 const LAYOUTS = [0, 240].map(extra => { const shootY = DANGER_Y + R + 70 + extra, h = shootY + 48; return { shootY, radiusPx: (shootY - h / 2) * PX_PER_UNIT }; });
 const roomPx = (wDegShort, wDegTall) => Math.min(wDegShort * LAYOUTS[0].radiusPx, wDegTall * LAYOUTS[1].radiusPx) * Math.PI / 180;
@@ -180,12 +184,15 @@ function solve(lv, maxShots) {
   return null;
 }
 
-module.exports = { enough, LAYOUTS, LEVELS, parse, targets, fmt, solve, shoot, count, group, neighbours, F, eq, apply, PLACE, keyOf };
+// A level is right when a par solution exists with comfortable aiming and nothing shorter exists even with tight (ALT_PX) aiming.
+const shortcut = lv => lv.par > 1 ? withPx(ALT_PX, () => solve(lv, lv.par - 1)) : null;
+module.exports = { shortcut, withPx, ALT_PX, enough, LAYOUTS, LEVELS, parse, targets, fmt, solve, shoot, count, group, neighbours, F, eq, apply, PLACE, keyOf };
 if (require.main === module) for (const lv of LEVELS) {
   if (only && lv.id !== only) continue;
   const t0 = Date.now();
   const r = solve(lv, Math.min(4, lv.queue.length));
-  const note = r ? (r.par === lv.par ? 'OK' : `PAR MISMATCH (data ${lv.par})`) : 'UNSOLVABLE';
+  const sc = r && r.par === lv.par ? shortcut(lv) : null;
+  const note = r ? (r.par !== lv.par ? `PAR MISMATCH (data ${lv.par})` : sc ? `SHORTCUT in ${sc.par} with ${ALT_PX}px aiming: ${sc.path.join(' ; ')}` : 'OK') : 'UNSOLVABLE';
   console.log(`${lv.id} par ${r ? r.par : '-'} ${note}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   if (r) r.path.forEach(s => console.log('   ', s));
 }

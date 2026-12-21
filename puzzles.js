@@ -38,9 +38,9 @@ window.PUZZLES = {
              '. . . 7 . . . . .',
              '. . 2 4 . . . . .'],
       queue: ['−4', '+1', '−2', '+3', '−5'] },
-    // A5: the keystone 9 is two steps away from 3, and it is buried until the 5s go.
+    // A5: free the 9, then take it and the 4 beside it down to 3 together.
     { id: 'A5', group: 0, par: 3,
-      rows: ['. . . 3 3 . . . .',
+      rows: ['. . . 4 3 . . . .',
              '. . 1 9 . . . . .',
              '. 2 6 5 5 . . . .',
              '. 4 . . 3 . . . .'],
@@ -57,26 +57,25 @@ window.PUZZLES = {
       rows: ['. 2 2 . . . 9 . .',
              '. 7 . . . 9 . . .',
              '. 7 6 6 . 6 . . .'],
-      queue: ['+3', '+1', '○2', '+3', '○1'] },
+      queue: ['+1', '+1', '○2', '+3', '○1'] },
     // A8: lift the 3 and the 7 into their neighbours, then bank a new 5 in on the right.
     { id: 'A8', group: 0, par: 3,
       rows: ['. . . . 9 . 8 5 .',
              '. . . 7 9 8 5 7 .',
              '. . . . 7 3 2 4 .'],
       queue: ['+5', '+2', '○5', '−2', '+1'] },
-    // A9: grow the bottom first; the last new bubbles need a wall bounce.
+    // A9: subtract, place two new 5s (one banked off the wall), and a last subtract clears it.
     { id: 'A9', group: 0, par: 4,
-      rows: ['. . . . 8 4 4 . .',
-             '. . . 2 8 2 1 . .',
-             '. . . 2 5 7 8 . .',
-             '. . . . 7 5 . . .'],
-      queue: ['○7', '−3', '○8', '○4', '+4', '−1'] },
-    // A10: fourteen bubbles, four shots, every one of them drops something.
+      rows: ['. . . 6 . 3 5 . .',
+             '. . 6 9 9 3 7 . .',
+             '. . . 7 5 8 . . .'],
+      queue: ['−4', '○1', '−5', '○5', '−5', '+5'] },
+    // A10: two banked new bubbles along the ceiling, another new 4, then subtract to finish.
     { id: 'A10', group: 0, par: 4,
-      rows: ['. . 9 5 . . . 9 .',
-             '. 9 5 2 1 8 9 6 .',
-             '. . 7 8 . . 8 5 .'],
-      queue: ['○8', '−3', '○9', '+4', '○3', '−1'] },
+      rows: ['. 6 6 . . 4 5 . .',
+             '. 5 9 . . 5 9 . .',
+             '. . 6 . . . 9 . .'],
+      queue: ['○6', '○4', '−4', '○4', '+1', '−1'] },
     // B1: one shot. Double the 3 and the whole cluster hangs on nothing.
     { id: 'B1', group: 1, par: 1,
       rows: ['. . . 6 6 3 . . .',
@@ -106,43 +105,43 @@ window.PUZZLES = {
     // B5: swap to the 3, then two banked shots finish the right side.
     { id: 'B5', group: 1, par: 3,
       rows: ['. . . . 4 4 2 . .',
-             '. . . 6 9 2 1 1 .',
+             '. . . 6 9 3 1 1 .',
              '. . 6 5 . 4 3 3 .',
              '. . . . . 4 . . .'],
-      queue: ['○2', '○3', '×4', '+1', '○2'] },
-    // B6: take 12 down to 9, multiply a 2 into the 8s, then add to the top.
+      queue: ['○2', '○3', '×4', '+4', '○2'] },
+    // B6: take 12 down to 9, double a 4 into the 8s, then add to the top.
     { id: 'B6', group: 1, par: 3,
       rows: ['. 7 7 4 8 . . . .',
              '. 2 9 9 8 . . . .',
              '. 10 2 12 12 2 . . .'],
-      queue: ['−3', '×4', '+3', '+5', '+3'] },
+      queue: ['−3', '×2', '+3', '+5', '+3'] },
     // B7: start at the very bottom; the last bubble is placed at the top.
     { id: 'B7', group: 1, par: 3,
       rows: ['. . . . . 4 2 . .',
-             '. . . . 6 4 2 9 .',
-             '. . . . . 5 8 8 .',
+             '. . . . 12 4 2 9 .',
+             '. . . . . 5 8 5 .',
              '. . . . . 6 6 . .',
              '. . . . . . 3 . .'],
       queue: ['×4', '−2', '○2', '+4', '×4'] },
-    // B8: double, add, subtract and add again, with swaps on the last two shots.
+    // B8: multiply at the bottom twice, place a 5, then multiply a 2 by 4 to finish.
     { id: 'B8', group: 1, par: 4,
-      rows: ['. 6 1 1 . . . 2 .',
-             '. 6 8 4 . . 6 2 .',
-             '. 1 8 3 . . 10 1 .'],
-      queue: ['×2', '+5', '−5', '−3', '+1', '○6'] },
-    // B9: fix both sides, then build 5s down the left wall with a bank shot.
-    { id: 'B9', group: 1, par: 4,
-      rows: ['. 5 . . . . . 8 .',
-             '. 1 . . . . 10 8 .',
-             '. 3 1 . . . . 2 .',
+      rows: ['. . 5 8 2 8 . . .',
+             '. 5 10 2 8 . . . .',
+             '. 1 . 6 6 . . . .',
              '. . 3 . . . . . .'],
-      queue: ['○3', '×4', '○5', '○5', '−5', '○5'] },
-    // B10: a new 6 and a doubled 4, then two banked 8s along the ceiling.
+      queue: ['×3', '○4', '×2', '−5', '×3', '○1'] },
+    // B9: place a 4 and double it, bank a 1 into the corner, then add to the 3s.
+    { id: 'B9', group: 1, par: 4,
+      rows: ['. . . . . 7 1 1 .',
+             '. . . 5 9 7 3 3 .',
+             '. . . . 9 8 8 4 .'],
+      queue: ['○4', '+2', '×4', '○1', '○3', '×3'] },
+    // B10: double the 6s, bank two new 8s down the left, then take 12 down to 8.
     { id: 'B10', group: 1, par: 4,
       rows: ['. 8 6 8 8 . . . .',
              '. 4 6 5 6 . . . .',
              '. . . . 10 . . . .'],
-      queue: ['○6', '×2', '○8', '○8', '−2', '−4'] },
+      queue: ['○4', '×2', '○8', '○8', '−2', '−4'] },
     // C1: one shot. Quarter the 8 and everything below drops.
     { id: 'C1', group: 2, par: 1,
       rows: ['. . . 2 2 8 . . .',
@@ -152,7 +151,7 @@ window.PUZZLES = {
       queue: ['÷4', '×2', '−3'] },
     // C2: halve the 12 at the bottom to drop the left, then fix the top.
     { id: 'C2', group: 2, par: 2,
-      rows: ['. 2 5 . . . . . .',
+      rows: ['. 1 5 . . . . . .',
              '. 6 5 1 1 . . . .',
              '. 1 6 4 2/3 . . . .',
              '. 12 3 2/3 . . . . .'],
@@ -163,7 +162,7 @@ window.PUZZLES = {
              '. . . . 4 1/4 9 9 .',
              '. . . . 4 5 1/2 1/3 .',
              '. . . . . 1/2 1/3 2/3 .'],
-      queue: ['÷2', '−5', '−4', '÷2'] },
+      queue: ['÷2', '−2', '−5', '÷2'] },
     // C4: bank a new 3 into the corner, halve a 3, then place one more.
     { id: 'C4', group: 2, par: 3,
       rows: ['. 3 . . . 3/2 . . .',
@@ -173,35 +172,37 @@ window.PUZZLES = {
       queue: ['○3', '÷2', '○3', '−2', '−4'] },
     // C5: divide twice to reach the halves and the 4s, then add to the top.
     { id: 'C5', group: 2, par: 3,
-      rows: ['. 2 6 6 1/2 1/2 . . .',
+      rows: ['. 1 6 6 1/2 1/2 . . .',
              '. 4 3 12 5 2 . . .',
              '. 12 4 5 2 . . . .'],
       queue: ['÷4', '÷3', '+4', '○5', '+5'] },
-    // C6: subtract and place at the bottom, then halve 2/3 into the thirds.
+    // C6: subtract at the bottom, divide a 9 by 9, then divide that 1 into the thirds.
     { id: 'C6', group: 2, par: 3,
       rows: ['. . . . 1/3 . . . .',
              '. . 2 2/3 1/3 7 7 . .',
              '. . . 2 2/3 9 3/2 . .',
              '. . . 5 9 . . . .'],
-      queue: ['−3', '○9', '÷2', '÷4', '×2'] },
+      queue: ['−3', '○9', '÷3', '÷4', '×2'] },
     // C7: two place-then-divide steps: a 1 halved for the halves, a 6 halved for the 3s.
     { id: 'C7', group: 2, par: 4,
       rows: ['. . 1/2 1/2 . . 3 3 .',
              '. . . 5 2 . 7 . .',
              '. . . 4 4 . 7 . .'],
       queue: ['○1', '÷2', '○6', '÷2', '+1', '×2'] },
-    // C8: divide the 6s twice (the pair changes together), then place and add.
+    // C8: divide three times to match the fractions, then bank a new 7 into the top corner.
     { id: 'C8', group: 2, par: 4,
-      rows: ['. 6 3 . . . 10 . .',
-             '. 2 2 3/2 3/2 10 . . .',
-             '. 6 6 1 1 7 7 . .'],
-      queue: ['÷3', '+3', '÷2', '○3', '−2', '÷3'] },
-    // C9: place an 8 and a 6, halve the 10s, then add 1 to the placed 6.
+      rows: ['. . . . 1 3/2 3/2 7 .',
+             '. . 1/2 4 6 6 9 7 .',
+             '. . . . . . 9 2/3 .',
+             '. . . . . 3/2 2/3 . .'],
+      queue: ['÷4', '÷2', '÷4', '○7', '÷2', '×4'] },
+    // C9: divide 3/2 into the halves, bank a new 4, then turn the 8 into 2 and back up to 4.
     { id: 'C9', group: 2, par: 4,
-      rows: ['. . 6 7 7 5 5 . .',
-             '. 2/3 8 8 1 1 10 . .',
-             '. . . . . 8 . . .'],
-      queue: ['○8', '○6', '÷2', '+1', '×4', '+3'] },
+      rows: ['. . . . . 8 2 4 .',
+             '. . . 3/2 1/2 1/2 4 7 .',
+             '. . . . . . 5 1/4 .',
+             '. . . . . . 6 . .'],
+      queue: ['÷3', '○4', '÷2', '○4', '+2', '×4'] },
     // C10: the hardest: a banked new 9, a quarter, another 9, then a third.
     { id: 'C10', group: 2, par: 4,
       rows: ['. . . 9 . . 2 1/2 .',

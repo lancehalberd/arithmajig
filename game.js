@@ -410,7 +410,7 @@ let hintOn = false, hintA = 0, hintClock = 0;
 // Cancel tip: after holding an aim for a second, say how to cancel, until the player has cancelled once.
 let aimStart = 0, cancelLearned = false;
 try { cancelLearned = localStorage.getItem('arithmajig-cancel-tip') === '1'; } catch (e) {}
-const coarse = matchMedia('(pointer: coarse)').matches;
+const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 let aim = -Math.PI / 2, shot = null, aiming = false, below = false, pointerType = null, clock = 0, shake = 0;
 const fx = [];
 
