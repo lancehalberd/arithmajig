@@ -101,6 +101,7 @@ for (let tries = 0; out.length < COUNT && tries < COUNT * 400; tries++) {
   const lv = { rows: rows.slice(0, rows.findLastIndex(r => r.cells.some(Boolean)) + 1).map(r => r.cells.map(v => v ? fstr(v) : '.').join(' ')), queue: ops.map((o, i) => o + nums[i]) };
   const r1 = solve(lv, N); if (!r1 || r1.par !== N) continue;
   if (S.shortcut({ ...lv, par: N })) continue; // no shorter clear, even with tight aiming
+  if (S.filler({ ...lv, par: N })) continue; // every shot matters: free skips don't help
   process.env.NOBANK = '1'; const r2 = solve(lv, N + 1); delete process.env.NOBANK;
   const needBank = !r2 || r2.par > N;
   out.push(1);

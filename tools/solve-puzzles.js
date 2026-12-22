@@ -146,18 +146,20 @@ function shoot(rows, [r, c], op, k) {
 }
 
 const parseQ = q => q.map(t => ({ op: t[0], k: +t.slice(1) }));
-function solve(lv, maxShots) {
+// skip: the player may also throw the current bullet away at no cost (used to find filler shots).
+function solve(lv, maxShots, skip = false) {
   const rows0 = parse(lv);
   const ops0 = parseQ(lv.queue).map(b => b.op), nums0 = parseQ(lv.queue).map(b => b.k);
   const tcache = new Map();
   const T = rows => { const k = keyOf(rows); if (!tcache.has(k)) tcache.set(k, targets(rows)); return tcache.get(k); };
   let best = null;
   const failed = new Set();
+  const shots = path => path.reduce((n, p) => n + (p.startsWith('skip') ? 0 : 1), 0);
   function dfs(rows, i, ops, nums, path, limit) {
     if (!count(rows)) { best = path; return true; }
-    if (i >= ops.length || path.length >= limit) return false;
+    if (i >= ops.length || shots(path) >= limit) return false;
     if (count(rows) < 3) return false;
-    const fk = keyOf(rows) + '#' + ops.slice(i).join('') + '#' + nums.slice(i).join(',') + '#' + (limit - path.length);
+    const fk = keyOf(rows) + '#' + ops.slice(i).join('') + '#' + nums.slice(i).join(',') + '#' + (limit - shots(path));
     if (failed.has(fk)) return false;
     const ok = dfs2(rows, i, ops, nums, path, limit);
     if (!ok) failed.add(fk);
@@ -169,6 +171,7 @@ function solve(lv, maxShots) {
       const o = ops.slice(), n = nums.slice();
       if (so) [o[i], o[i + 1]] = [o[i + 1], o[i]];
       if (sn) [n[i], n[i + 1]] = [n[i + 1], n[i]];
+      if (skip && dfs(rows, i + 1, o, n, path.concat([`skip ${so ? 'swapOp ' : ''}${sn ? 'swapNum ' : ''}${o[i]}${n[i]}`]), limit)) return true;
       const ts = T(rows);
       for (const t of o[i] === PLACE ? ts.place : ts) {
         if (!enough(t.w, t.px)) continue;
@@ -181,18 +184,23 @@ function solve(lv, maxShots) {
     return false;
   }
   for (let limit = 1; limit <= maxShots; limit++) if (dfs(rows0, 0, ops0, nums0, [], limit)) return { par: limit, path: best };
+  // (with skip, par counts real shots only)
   return null;
 }
 
 // A level is right when a par solution exists with comfortable aiming and nothing shorter exists even with tight (ALT_PX) aiming.
 const shortcut = lv => lv.par > 1 ? withPx(ALT_PX, () => solve(lv, lv.par - 1)) : null;
-module.exports = { shortcut, withPx, ALT_PX, enough, LAYOUTS, LEVELS, parse, targets, fmt, solve, shoot, count, group, neighbours, F, eq, apply, PLACE, keyOf };
+// A filler shot is one that only moves the queue along. If throwing bullets away for free
+// allows a clear in fewer real shots, some par solution step is filler.
+const filler = lv => lv.par > 1 ? withPx(ALT_PX, () => solve(lv, lv.par - 1, true)) : null;
+module.exports = { filler, shortcut, withPx, ALT_PX, enough, LAYOUTS, LEVELS, parse, targets, fmt, solve, shoot, count, group, neighbours, F, eq, apply, PLACE, keyOf };
 if (require.main === module) for (const lv of LEVELS) {
   if (only && lv.id !== only) continue;
   const t0 = Date.now();
   const r = solve(lv, Math.min(4, lv.queue.length));
   const sc = r && r.par === lv.par ? shortcut(lv) : null;
-  const note = r ? (r.par !== lv.par ? `PAR MISMATCH (data ${lv.par})` : sc ? `SHORTCUT in ${sc.par} with ${ALT_PX}px aiming: ${sc.path.join(' ; ')}` : 'OK') : 'UNSOLVABLE';
+  const fl = r && r.par === lv.par && !sc && !process.env.NOFILLER ? filler(lv) : null;
+  const note = r ? (r.par !== lv.par ? `PAR MISMATCH (data ${lv.par})` : sc ? `SHORTCUT in ${sc.par} with ${ALT_PX}px aiming: ${sc.path.join(' ; ')}` : fl ? `FILLER: ${fl.par} real shots with free skips: ${fl.path.join(' ; ')}` : 'OK') : 'UNSOLVABLE';
   console.log(`${lv.id} par ${r ? r.par : '-'} ${note}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   if (r) r.path.forEach(s => console.log('   ', s));
 }
