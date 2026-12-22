@@ -229,6 +229,7 @@ const freshStats = () => ({ shots: 0, hits: 0, groups: 0, popped: 0, dropped: 0,
 
 function startLevel(level) {
   S.level = level;
+  reachLevel(level);
   S.goal = goalFor(level);
   S.levelScore = 0;
   S.combo = 0;
@@ -244,13 +245,13 @@ function startLevel(level) {
   ui();
 }
 
-function newGame() {
+function newGame(start = 1) {
   const from = S && S.mode !== 'puzzle' && S.ops ? S : arcadeS && arcadeS.ops ? arcadeS : null;
   const ops = from ? from.ops : [...CONFIG.defaultOps];
-  S = { rows: [], score: 0, ops };
+  S = { rows: [], score: 0, ops, start };
   if (from) { if (from.neg != null) S.neg = from.neg; if (from.frac != null) S.frac = from.frac; }
   fx.length = 0;
-  startLevel(1);
+  startLevel(start);
 }
 
 // ---------- Bullets ----------
@@ -630,6 +631,7 @@ function victory() {
   S.stats.time = Date.now() - S.stats.start;
   S.over = 'victory';
   S.overAt = clock;
+  reachLevel(S.level + 1);
   S.stats.newBackdrop = openBackdropsTo(S.level + 1) ? BACKDROPS[S.level % BACKDROPS.length].name : null;
   confetti();
   sfx('victory');
@@ -880,6 +882,21 @@ try { const a = localStorage.getItem('arithmajig-assist'); if (a !== null && a >
 try { backdropPick = localStorage.getItem('arithmajig-bg') || 'auto'; backdropsOpen = Math.max(1, +localStorage.getItem('arithmajig-bg-open') || 1); } catch (e) {}
 // The first background is open from the start; beating arcade level n opens the one for level n + 1.
 const backdropOpen = id => BACKDROPS.findIndex(b => b.id === id) < backdropsOpen;
+// Arcade checkpoints: a new game can start at any of these once that level has been reached.
+const CHECKPOINTS = [1, 5, 10, 15, 20, 25, 30];
+let reached = 1, startPick = 1;
+try { reached = Math.max(+localStorage.getItem('arithmajig-reached') || 1, backdropsOpen); } catch (e) {}
+function reachLevel(n) {
+  if (n <= reached) return;
+  reached = n;
+  try { localStorage.setItem('arithmajig-reached', n); } catch (e) {}
+}
+function renderStarts() {
+  const open = CHECKPOINTS.filter(c => c <= reached);
+  if (!open.includes(startPick)) startPick = 1;
+  $('starts').hidden = open.length < 2;
+  $('start-seg').innerHTML = open.map(c => `<button data-start="${c}" aria-pressed="${c === startPick}">${c}</button>`).join('');
+}
 function openBackdropsTo(n) {
   n = Math.min(BACKDROPS.length, n);
   if (n <= backdropsOpen) return false;
@@ -1498,7 +1515,7 @@ cv.addEventListener('pointerdown', e => {
   const q = toCanvas(e);
   if (S.over) {
     if (S.mode === 'puzzle' || clock - S.overAt < 0.8) return;
-    if (S.over === 'victory') startLevel(S.level + 1); else newGame();
+    if (S.over === 'victory') startLevel(S.level + 1); else newGame(S.start || 1);
     return;
   }
   if (Math.hypot(q.x - NEXT_X, q.y - NEXT_Y) < 30) { pointerType = e.pointerType || 'mouse'; swapPart('k'); return; }
@@ -1570,6 +1587,7 @@ function renderTitle() {
   $('continue').hidden = !going;
   $('play').textContent = going ? 'New arcade game' : 'Arcade';
   $('play').className = going ? 'alt' : '';
+  renderStarts();
 }
 function toggleMute() {
   if (!window.Sound) return;
@@ -1621,14 +1639,18 @@ document.querySelectorAll('[data-num]').forEach(el => el.addEventListener('click
 }));
 $('gear').addEventListener('click', () => show('options'));
 $('continue').addEventListener('click', () => { sfx('init'); show('game'); });
-$('play').addEventListener('click', () => { sfx('init'); newGame(); show('game'); });
+$('play').addEventListener('click', () => { sfx('init'); newGame(startPick); show('game'); });
+$('start-seg').addEventListener('click', e => {
+  const b = e.target.closest('[data-start]'); if (!b) return;
+  startPick = +b.dataset.start; sfx('toggle'); renderStarts();
+});
 $('to-puzzles').addEventListener('click', () => { sfx('init'); show('levels'); });
 $('to-options').addEventListener('click', () => show('options'));
 $('resume').addEventListener('click', closeOptions);
 $('to-bg').addEventListener('click', () => { sfx('toggle'); show('backgrounds'); });
 $('to-help').addEventListener('click', () => { sfx('toggle'); show('help'); });
 document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => show('options')));
-$('new').addEventListener('click', () => { newGame(); show('game'); });
+$('new').addEventListener('click', () => { newGame(S.start || 1); show('game'); });
 $('retry').addEventListener('click', () => startPuzzle(S.id));
 $('to-levels').addEventListener('click', () => { leavePuzzle(); show('levels'); });
 $('to-title').addEventListener('click', () => { leavePuzzle(); show('title'); });
