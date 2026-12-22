@@ -4,8 +4,22 @@ window.Sound = (() => {
   try { muted = localStorage.getItem('arithmajig-muted') === '1'; } catch (e) {}
 
   // Browsers only allow audio after a user gesture, so the game calls this on input.
+  // Phones (iOS Safari especially) can leave a context "interrupted", or running but
+  // silent, after the tab goes to the background. So the context is closed when the page
+  // is hidden and a fresh one is made on the next tap.
+  function drop() {
+    if (!ac) return;
+    try { ac.close(); } catch (e) {}
+    ac = null; master = null;
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); });
+  addEventListener('pagehide', drop);
   function init() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    if (ac && ac.state === 'closed') drop();
+    if (ac) {
+      if (ac.state !== 'running') ac.resume().catch(() => {});
+      return;
+    }
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       master = ac.createGain();

@@ -1668,8 +1668,20 @@ function fit() {
     buildStatic();
   }
 }
-addEventListener('resize', fit);
-if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+// Phones report new sizes late after rotating or toolbar changes, so fit again shortly after.
+let refitTimer = 0;
+function refit() { fit(); clearTimeout(refitTimer); refitTimer = setTimeout(fit, 300); }
+addEventListener('resize', refit);
+if (window.visualViewport) visualViewport.addEventListener('resize', refit);
+// A phone can throw away canvas memory while the tab is in the background: the board then
+// stops drawing and the aiming line smears. Rebuild every layer when the page comes back.
+// Also undo any page scroll, which can push the top of the game off screen.
+function refresh() { PX = 0; scrollTo(0, 0); refit(); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+addEventListener('pageshow', refresh);
+addEventListener('orientationchange', refresh);
+cv.addEventListener('contextrestored', refresh);
+addEventListener('scroll', () => { if (scrollY || scrollX) scrollTo(0, 0); });
 
 // ---------- Boot (keeps the game across page reloads in the viewer) ----------
 function start(data) {
