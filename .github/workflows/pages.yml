@@ -29,6 +29,10 @@ jobs:
           mkdir -p _site
           cp index.html game.js puzzles.js sound.js _site/
           cp -r assets _site/
+          # Tag the scripts with this commit so phones don't keep running an old cached copy.
+          v="${GITHUB_SHA::7}"
+          sed -i -E "s#src=\"(game|puzzles|sound)\.js\"#src=\"\1.js?v=$v\"#g" _site/index.html
+          grep -o 'src="[a-z]*\.js?v=[0-9a-f]*"' _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
