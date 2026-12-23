@@ -135,12 +135,12 @@ window.PUZZLES = {
              '. . 2 7 7 4 3 1 .',
              '. . 9 . 4 . . 4 .'],
       queue: ['○7', '×2', '×2', '−5', '○4', '−4'] },
-    // B10: swap to new bubbles: a 4, a banked 9, another 4, then multiply the 2s by 4.
+    // B10: take a 6 down to 2, multiply a 2 into the 8s, place a 2 below, then add 2 to the 10s.
     { id: 'B10', group: 1, par: 4,
-      rows: ['. . . . . 8 9 4 .',
-             '. . . 3 6 8 9 . .',
-             '. . . . . 1 2 . .'],
-      queue: ['×4', '○9', '○4', '○4', '○1', '○6'] },
+      rows: ['. . 2 12 12 8 . . .',
+             '. 6 10 10 8 12 . . .',
+             '. . . . 2 4 . . .'],
+      queue: ['−4', '×4', '+2', '○2', '+1', '−3'] },
     // C1: one shot. Quarter the 8 and everything below drops.
     { id: 'C1', group: 2, par: 1,
       rows: ['. . . 2 2 8 . . .',
@@ -194,18 +194,16 @@ window.PUZZLES = {
              '. . . . . . 9 2/3 .',
              '. . . . . 3/2 2/3 . .'],
       queue: ['÷4', '÷2', '÷4', '○7', '÷2', '×4'] },
-    // C9: divide 8 into 2s, divide 1 into the thirds, then bank a new 5 and a new 7 along the top.
+    // C9: halve the 2, add 3 to a 6, bank a new 7 into the corner, then double 3/2 into the 3s.
     { id: 'C9', group: 2, par: 4,
-      rows: ['. 1/3 1/3 1 5 7 . . .',
-             '. 1 2 8 5 7 . . .',
-             '. 5 2 . . 1/4 . . .',
-             '. . . . . 6 . . .'],
-      queue: ['÷4', '÷3', '○5', '○7', '÷4', '○4'] },
-    // C10: divide 12 into the 3s, place a 6 and two 7s along the top.
+      rows: ['. . . 2 3 7 7 6 .',
+             '. . 1 2 3/2 3/2 6 9 .'],
+      queue: ['÷2', '+3', '○7', '×2', '−5', '×3'] },
+    // C10: one shot of each kind: subtract, multiply a half, divide a 4, then add 1 to a 3. Only one first shot works.
     { id: 'C10', group: 2, par: 4,
-      rows: ['. . . 6 6 3 7 . .',
-             '. . . 3 12 3 2/3 5 .',
-             '. . . . 4 12 1/2 2/3 .'],
-      queue: ['÷4', '○6', '○7', '○7', '○1', '÷4'] },
+      rows: ['. 9 3 4 1 . . . .',
+             '. 9 3 1/2 4 . . . .',
+             '. 6 10 9 . . . . .'],
+      queue: ['−1', '×4', '÷2', '+1', '○5', '+4'] },
   ],
 };

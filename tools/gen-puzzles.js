@@ -1,5 +1,6 @@
 // Puzzle generator: random board, planted solution, then the solver checks par.
-// usage: GROUP=A|B|C SHOTS=n SEED=.. COUNT=.. node gen.js
+// usage: GROUP=A|B|C SHOTS=n SEED=.. COUNT=.. [VARIETY=1 MINB=n] node gen.js
+// VARIETY=1: no operator or number more than twice in the queue, at least 3 operators; MINB: fewest bubbles.
 process.env.PUZ = process.env.PUZ || require('path').join(__dirname, '..', 'puzzles.js');
 const S = require('./solve-puzzles.js');
 const { parse, targets, fmt, solve, shoot, count, group, neighbours, F, eq, apply, PLACE } = S;
@@ -91,7 +92,14 @@ for (let tries = 0; out.length < COUNT && tries < COUNT * 400; tries++) {
   const seq = plant(rows); if (!seq) continue;
   if (MUST && !seq.some(m => m.op === MUST)) continue;
   const ops = seq.map(m => m.op), nums = seq.map(m => m.k);
-  for (let i = 0; i < 2; i++) { const op = pick(OPS), [a, b] = range(op); ops.push(op); nums.push(rnd(a, Math.min(b, 6))); }
+  for (let i = 0; i < 2; i++) {
+    // with VARIETY, the two spare bullets favour operators and numbers not used yet
+    let op = pick(OPS), k;
+    if (process.env.VARIETY) { const fresh = OPS.filter(o => !ops.includes(o)); if (fresh.length) op = pick(fresh); else op = pick(OPS.filter(o => ops.filter(x => x === o).length < 2)) || op; }
+    const [a, b] = range(op); k = rnd(a, Math.min(b, 6));
+    if (process.env.VARIETY) for (let t = 0; t < 10 && nums.filter(x => x === k).length >= 2; t++) k = rnd(a, Math.min(b, 6));
+    ops.push(op); nums.push(k);
+  }
   const okPair = (op, k) => k >= range(op)[0] && k <= range(op)[1];
   for (const arr of [ops, nums]) for (let i = 0; i + 1 < N; i++) {
     if (rand() >= 0.35 || arr[i] === arr[i + 1]) continue;
@@ -99,6 +107,11 @@ for (let tries = 0; out.length < COUNT && tries < COUNT * 400; tries++) {
     if (okPair(ops[i], nums[i]) && okPair(ops[i + 1], nums[i + 1])) i++; else [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]];
   }
   const lv = { rows: rows.slice(0, rows.findLastIndex(r => r.cells.some(Boolean)) + 1).map(r => r.cells.map(v => v ? fstr(v) : '.').join(' ')), queue: ops.map((o, i) => o + nums[i]) };
+  if (process.env.VARIETY) {
+    const cnt = a => a.reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {});
+    if (Math.max(...Object.values(cnt(ops))) > 2 || Math.max(...Object.values(cnt(nums))) > 2 || new Set(ops).size < 3) continue;
+    if (nb < +(process.env.MINB || 0)) continue;
+  }
   const r1 = solve(lv, N); if (!r1 || r1.par !== N) continue;
   if (S.shortcut({ ...lv, par: N })) continue; // no shorter clear, even with tight aiming
   if (S.filler({ ...lv, par: N })) continue; // every shot matters: free skips don't help
