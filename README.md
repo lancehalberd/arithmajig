@@ -1,5 +1,7 @@
 # Arithmajig
 
+**Play it: https://lancehalberd.github.io/arithmajig/**
+
 An arithmetic bubble shooter for the browser. Fire operator shots such as +3 or ×2 at numbered bubbles to change their values; three or more equal bubbles touching pop, and anything left hanging drops.
 
 - **Arcade:** endless levels with a score goal, combos and unlockable backgrounds. Choose which operators are in play in Options.
